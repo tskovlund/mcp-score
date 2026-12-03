@@ -11,6 +11,6 @@ concurrency:
 
 jobs:
   check:
-    uses: tskovlund/.github/.github/workflows/python-ci.yml@18dd185effe0ed7f16204a8187516c7e17925f72 # main
+    uses: tskovlund/.github/.github/workflows/python-ci.yml@32197cb796d746f9f43e5a124696e951ad6725f0 # main
     with:
       python-version: "3.14"
