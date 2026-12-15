@@ -10,7 +10,7 @@ on:
 
 jobs:
   analyze:
-    uses: tskovlund/.github/.github/workflows/codeql.yml@18dd185effe0ed7f16204a8187516c7e17925f72 # main
+    uses: tskovlund/.github/.github/workflows/codeql.yml@7678dfd7c8ca2edff2baf76891a86d4fb12a91cb # main
     with:
       language: python
     permissions:
