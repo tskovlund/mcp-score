@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, NamedTuple
 from mcp_score.musescore.executable import find_musescore_command
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from pathlib import Path
 
 __all__ = ["RENDER_TIMEOUT_SECONDS", "RenderError", "RenderResult", "render"]
@@ -108,10 +109,13 @@ def _written_outputs(
     )
 
 
-async def render(input_path: Path, output_path: Path) -> RenderResult:
+async def render(
+    input_path: Path, output_path: Path, options: Sequence[str] = ()
+) -> RenderResult:
     """Convert *input_path* to *output_path* with the MuseScore command line.
 
     MuseScore infers the output format from the extension of *output_path*.
+    *options* are further MuseScore command line options.
     An existing output file is overwritten. The rendering succeeded when
     MuseScore wrote the output; an unclean exit after that is reported as
     a warning on the result rather than as a failure.
@@ -122,7 +126,7 @@ async def render(input_path: Path, output_path: Path) -> RenderResult:
         RenderError: If MuseScore wrote no output or exceeds the timeout.
     """
     command = find_musescore_command()
-    arguments = [*command, "-f", "-o", str(output_path), str(input_path)]
+    arguments = [*command, "-f", *options, "-o", str(output_path), str(input_path)]
     before = _file_states(_output_candidates(output_path))
     process = await asyncio.create_subprocess_exec(
         *arguments,

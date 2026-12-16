@@ -4,11 +4,12 @@
 
 ## Overview
 
-mcp-score does three things for an AI assistant:
+mcp-score does these things for an AI assistant:
 
 1. **Score generation** -- the assistant writes a music21 Python script that exports MusicXML, openable in any notation software. In Claude Code the bundled `score-generate` skill drives this. In any other MCP client the `generate_score` tool runs the script and `score_generation_guide` (also served as the `score-generate` MCP prompt) supplies the same instructions
 2. **Live manipulation** via MCP server -- read from and write to a running score application (MuseScore Studio 4.4.2+, or experimentally Dorico) through a WebSocket bridge
 3. **Rendering** -- the `render_score` tool exports PDF, PNG, MIDI, audio or MusicXML from a score file through the MuseScore command line; MuseScore must be installed but not running
+4. **Sounds** -- `get_score_sounds` and `set_score_sounds` read and change the Mixer state (sound, volume, reverb, effects) saved in a `.mscz` file. MuseScore's plugin API cannot reach the Mixer, so this edits a copy of the file instead of the open score
 
 ## System diagram
 
@@ -150,8 +151,9 @@ src/mcp_score/
     connection.py       Connect/disconnect MuseScore & Dorico, ping, score info
     analysis.py         read_passage, get_measure_content, get_selection_properties
     generate.py         generate_score, score_generation_guide (+ score-generate prompt)
-    manipulation.py     Live notes, dynamics, rehearsal marks, chords, barlines, keys, time, tempo, measures, transpose, undo
+    manipulation.py     Live notes, dynamics, hairpins, rehearsal marks, chords, barlines, keys, time, tempo, measures, transpose, undo
     render.py           render_score (export through the MuseScore command line)
+    sounds.py           get_score_sounds, set_score_sounds (Mixer state saved in a .mscz)
   bridge/
     base.py             ScoreBridge abstract interface and BridgeError
     results.py          The result models every operation returns (published as tool output schemas)
@@ -164,6 +166,8 @@ src/mcp_score/
     paths.py            Where MuseScore keeps user files (plugins directory)
     executable.py       Where MuseScore's executable is (env var, PATH, platform defaults)
     headless.py         Headless rendering through the MuseScore command line
+    sounds.py           The Mixer state saved in a .mscz file
+    effects.py          Effect plugins in that state and the settings format of each
     plugin/             MuseScore plugin: mcp-score-bridge.qml (server, dispatch) and its JS modules
                         (constants, score, reading, editing, selection, sequence)
 

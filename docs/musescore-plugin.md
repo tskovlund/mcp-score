@@ -116,7 +116,8 @@ The plugin accepts JSON messages over WebSocket. Each message must have a `comma
 | `setTimeSignature` | `{numerator, denominator}`  | Set time signature (e.g. 4/4, 3/4, 6/8).         |
 | `setTempo`         | `{bpm: int, text?: string}` | Set tempo marking. Optional text override.       |
 | `addChordSymbol`   | `{text: string}`            | Add chord symbol (e.g. "Cmaj7", "Dm7b5").        |
-| `addDynamic`       | `{type: string}`            | Add dynamic marking. See dynamic types below.    |
+| `addDynamic`       | `{type: string}`            | Add dynamic marking, replacing one already there. See dynamic types below. |
+| `addHairpin`       | `{type, startMeasure, endMeasure, staff?, startBeat?}` | Add a `crescendo` or `diminuendo` lasting to the end of `endMeasure`, replacing any it overlaps (overlaps are detected from MuseScore 4.7 on). |
 
 ### Score structure
 
@@ -152,7 +153,7 @@ The plugin accepts JSON messages over WebSocket. Each message must have a `comma
 
 `pppp`, `ppp`, `pp`, `p`, `mp`, `mf`, `f`, `ff`, `fff`, `ffff`, `fp`, `sfz`, `sffz`, `sfp`, `rfz`, `fz`
 
-Any other text is accepted as the marking's text; only the ones listed also set the playback velocity.
+Any other text is accepted as the marking's text; only the ones listed affect playback, and only from MuseScore 4.6 on.
 
 ### Key signature fifths values
 

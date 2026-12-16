@@ -10,7 +10,7 @@ tests hand to a patched ``websockets.connect``.
 from __future__ import annotations
 
 import json
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 from unittest.mock import AsyncMock, MagicMock
 
 from mcp.server.context import ServerRequestContext
@@ -26,10 +26,13 @@ from mcp_score.bridge.results import (
     CursorPosition,
     Duration,
     DynamicAdded,
+    HairpinAdded,
     KeySignatureSet,
     MeasuresAppended,
     NoteAdded,
     Part,
+    PartAdded,
+    PassageWritten,
     RehearsalMarkAdded,
     ScoreInfo,
     SelectedRange,
@@ -51,6 +54,9 @@ __all__ = [
     "score_context",
     "sent_payloads",
 ]
+
+if TYPE_CHECKING:
+    from mcp_score.bridge.inputs import PassageEvent
 
 PROTOCOL_VERSION = "2025-06-18"
 
@@ -91,9 +97,24 @@ DEFAULT_REPLIES: dict[str, BaseModel] = {
         start_measure=1, end_measure=1, start_staff=0, end_staff=0
     ),
     "add_note": NoteAdded(measure=1, staff=0, pitch=60, duration=_QUARTER_NOTE),
+    "add_part": PartAdded(
+        instrument_id="electric-bass", name="Electric Bass", start_staff=1, end_staff=1
+    ),
+    "write_passage": PassageWritten(
+        ticks=[0], end_tick=480, events=1, cleared_text=0, warnings=[]
+    ),
     "add_rehearsal_mark": RehearsalMarkAdded(text="A", measure=1),
     "add_chord_symbol": ChordSymbolAdded(text="C", measure=1),
     "add_dynamic": DynamicAdded(dynamic="mf", measure=1),
+    "add_hairpin": HairpinAdded(
+        type="crescendo",
+        staff=0,
+        start_measure=1,
+        end_measure=1,
+        start_tick=0,
+        end_tick=1920,
+        replaced=0,
+    ),
     "set_barline": BarlineSet(barline_type="normal", measure=1),
     "set_key_signature": KeySignatureSet(fifths=0, measure=1),
     "set_time_signature": TimeSignatureSet(numerator=4, denominator=4, measure=1),
@@ -244,6 +265,16 @@ class FakeBridge(ScoreBridge):
     ) -> NoteAdded:
         return self._answer(NoteAdded, "add_note", pitch, duration, advance_cursor)
 
+    async def add_part(self, instrument_id: str) -> PartAdded:
+        return self._answer(PartAdded, "add_part", instrument_id)
+
+    async def write_passage(
+        self, measure: int, staff: int, events: list[PassageEvent], voice: int = 1
+    ) -> PassageWritten:
+        return self._answer(
+            PassageWritten, "write_passage", measure, staff, events, voice
+        )
+
     async def add_rehearsal_mark(self, text: str) -> RehearsalMarkAdded:
         return self._answer(RehearsalMarkAdded, "add_rehearsal_mark", text)
 
@@ -252,6 +283,24 @@ class FakeBridge(ScoreBridge):
 
     async def add_dynamic(self, dynamic: str) -> DynamicAdded:
         return self._answer(DynamicAdded, "add_dynamic", dynamic)
+
+    async def add_hairpin(
+        self,
+        hairpin_type: str,
+        start_measure: int,
+        end_measure: int,
+        staff: int,
+        start_beat: int = 1,
+    ) -> HairpinAdded:
+        return self._answer(
+            HairpinAdded,
+            "add_hairpin",
+            hairpin_type,
+            start_measure,
+            end_measure,
+            staff,
+            start_beat,
+        )
 
     async def set_barline(self, barline_type: str) -> BarlineSet:
         return self._answer(BarlineSet, "set_barline", barline_type)

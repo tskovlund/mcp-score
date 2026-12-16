@@ -19,6 +19,7 @@ import pytest
 from pydantic import BaseModel
 
 from mcp_score.bridge import BridgeError
+from mcp_score.bridge.inputs import PassageEvent, PassageNote
 from mcp_score.bridge.results import (
     ApplicationReply,
     BarlineSet,
@@ -31,6 +32,8 @@ from mcp_score.bridge.results import (
     MeasuresAppended,
     NoteAdded,
     Part,
+    PartAdded,
+    PassageWritten,
     RehearsalMarkAdded,
     ScoreInfo,
     SelectionProperties,
@@ -55,7 +58,9 @@ from mcp_score.tools.connection import (
 from mcp_score.tools.manipulation import (
     add_live_chord_symbol,
     add_live_dynamic,
+    add_live_hairpin,
     add_live_note,
+    add_live_part,
     add_live_rehearsal_mark,
     append_live_measures,
     set_live_barline,
@@ -64,6 +69,7 @@ from mcp_score.tools.manipulation import (
     set_live_time_signature,
     transpose_passage,
     undo_last_action,
+    write_live_passage,
 )
 from tests.fakes import WEBSOCKETS_CONNECT, BridgeCall, FakeBridge, fake_connection
 
@@ -168,6 +174,23 @@ class TestToolsWithoutConnection:
             pytest.param(get_selection_properties, id="get_selection_properties"),
             pytest.param(bind_arguments(add_live_note, 1, 60), id="add_live_note"),
             pytest.param(
+                bind_arguments(add_live_part, "electric-bass"), id="add_live_part"
+            ),
+            pytest.param(
+                bind_arguments(
+                    write_live_passage,
+                    1,
+                    1,
+                    [
+                        PassageEvent(
+                            duration=Duration(numerator=1, denominator=4),
+                            notes=[PassageNote(pitch=38)],
+                        )
+                    ],
+                ),
+                id="write_live_passage",
+            ),
+            pytest.param(
                 bind_arguments(add_live_rehearsal_mark, 1, "A"),
                 id="add_live_rehearsal_mark",
             ),
@@ -178,6 +201,10 @@ class TestToolsWithoutConnection:
             pytest.param(
                 bind_arguments(add_live_dynamic, 1, "mf"),
                 id="add_live_dynamic",
+            ),
+            pytest.param(
+                bind_arguments(add_live_hairpin, 1, 2, "crescendo"),
+                id="add_live_hairpin",
             ),
             pytest.param(
                 bind_arguments(set_live_barline, 1, "double"),
@@ -541,6 +568,31 @@ class TestManipulationValidation:
         ("call", "expected_error"),
         [
             pytest.param(
+                bind_arguments(add_live_part, " "),
+                "instrument_id must not be empty.",
+                id="part-empty-id",
+            ),
+            pytest.param(
+                bind_arguments(write_live_passage, 1, 0, []),
+                "events must not be empty.",
+                id="passage-empty-events",
+            ),
+            pytest.param(
+                bind_arguments(
+                    write_live_passage,
+                    1,
+                    0,
+                    [
+                        PassageEvent(
+                            duration=Duration(numerator=1, denominator=4), rest=True
+                        )
+                    ],
+                    voice=5,
+                ),
+                "voice must be between 1 and 4.",
+                id="passage-voice-out-of-range",
+            ),
+            pytest.param(
                 bind_arguments(add_live_note, 0, 60),
                 "measure must be >= 1.",
                 id="note-measure-zero",
@@ -579,6 +631,11 @@ class TestManipulationValidation:
                 bind_arguments(add_live_dynamic, 0, "mf"),
                 "measure must be >= 1.",
                 id="dynamic-measure-zero",
+            ),
+            pytest.param(
+                bind_arguments(add_live_hairpin, 1, 2, "crescendo", start_beat=0),
+                "start_beat must be >= 1.",
+                id="hairpin-beat-zero",
             ),
             pytest.param(
                 bind_arguments(set_live_barline, 0, "double"),
@@ -637,6 +694,50 @@ class TestManipulationHappyPaths:
     @pytest.mark.parametrize(
         ("call", "expected_calls", "reply"),
         [
+            pytest.param(
+                bind_arguments(add_live_part, "electric-bass"),
+                [BridgeCall("add_part", ("electric-bass",))],
+                PartAdded(
+                    instrument_id="electric-bass",
+                    name="Electric Bass",
+                    start_staff=1,
+                    end_staff=1,
+                ),
+                id="add_live_part",
+            ),
+            pytest.param(
+                bind_arguments(
+                    write_live_passage,
+                    3,
+                    2,
+                    [
+                        PassageEvent(
+                            duration=Duration(numerator=1, denominator=4),
+                            notes=[PassageNote(pitch=38)],
+                        )
+                    ],
+                ),
+                [
+                    BridgeCall(
+                        "write_passage",
+                        (
+                            3,
+                            2,
+                            [
+                                PassageEvent(
+                                    duration=Duration(numerator=1, denominator=4),
+                                    notes=[PassageNote(pitch=38)],
+                                )
+                            ],
+                            1,
+                        ),
+                    )
+                ],
+                PassageWritten(
+                    ticks=[0], end_tick=480, events=1, cleared_text=0, warnings=[]
+                ),
+                id="write_live_passage",
+            ),
             pytest.param(
                 bind_arguments(add_live_note, 5, 60, 1, 8, staff=1),
                 [

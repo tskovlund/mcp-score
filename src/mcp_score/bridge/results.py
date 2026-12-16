@@ -7,6 +7,8 @@ against it. The bridges build them from the applications' replies.
 
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict
 
 __all__ = [
@@ -17,12 +19,18 @@ __all__ = [
     "CursorPosition",
     "Duration",
     "DynamicAdded",
+    "MeasuresRead",
+    "LinkedTablatureAdded",
+    "MeasuresDeleted",
+    "HairpinAdded",
     "Element",
     "KeySignatureSet",
     "MeasuresAppended",
     "Note",
     "NoteAdded",
     "Part",
+    "PartAdded",
+    "PassageWritten",
     "RehearsalMarkAdded",
     "Result",
     "ScoreInfo",
@@ -68,6 +76,52 @@ class Part(Result):
     """First staff of the part (0-indexed)."""
     end_staff: int
     """Last staff of the part (0-indexed, inclusive)."""
+
+
+class PartAdded(Part):
+    """The instrument part MuseScore appended to the open score."""
+
+    instrument_id: str
+    """MuseScore instrument ID used to create the part."""
+
+
+class LinkedTablatureAdded(Result):
+    """The linked tablature staff MuseScore added to a guitar part."""
+
+    name: str
+    staff: int
+
+
+class PassageWritten(Result):
+    """Tick locations and any warnings from writing a sequence of events."""
+
+    ticks: list[int]
+    end_tick: int
+    events: int
+    cleared_text: int
+    warnings: list[str]
+
+
+class ReadMeasure(Result):
+    """Every event returned for one measure of a staff and voice."""
+
+    measure: int
+    events: list[dict[str, Any]]
+
+
+class MeasuresRead(Result):
+    """Full measure events, key signatures and overlapping hairpins."""
+
+    measures: list[ReadMeasure]
+    key_signature_by_staff: list[int]
+    hairpins: list[dict[str, Any]]
+
+
+class MeasuresDeleted(Result):
+    """A deleted measure range and the verified remaining measure count."""
+
+    deleted: tuple[int, int]
+    measure_count: int
 
 
 class ScoreInfo(Result):
@@ -129,6 +183,10 @@ class CursorInfo(CursorPosition):
     """Beat within the measure (1-indexed), when the time signature is known."""
     tick: int
     """Position in the application's internal ticks."""
+    repeat_start: bool | None = None
+    """Whether this measure starts a repeat, when available."""
+    repeat_end: bool | None = None
+    """Whether this measure ends a repeat, when available."""
     element: Element | None
     """The element at the cursor, or None on an empty position."""
 
@@ -180,6 +238,17 @@ class ChordSymbolAdded(Result):
 class DynamicAdded(Result):
     dynamic: str
     measure: int
+
+
+class HairpinAdded(Result):
+    type: str
+    staff: int
+    start_measure: int
+    end_measure: int
+    start_tick: int
+    end_tick: int
+    replaced: int
+    """How many overlapping hairpins it took the place of."""
 
 
 class BarlineSet(Result):

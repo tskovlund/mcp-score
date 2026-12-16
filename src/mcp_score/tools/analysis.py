@@ -13,11 +13,13 @@ from typing import TYPE_CHECKING
 from mcp_score.bridge.results import (
     CursorInfo,
     CursorPosition,
+    MeasuresRead,
     Result,
     SelectionProperties,
 )
 from mcp_score.context import ScoreContext
 from mcp_score.tools import (
+    ToolError,
     navigate,
     require_bridge,
     require_measure,
@@ -29,6 +31,36 @@ if TYPE_CHECKING:
     from mcp.server.mcpserver import MCPServer
 
 __all__ = ["register"]
+
+
+@score_tool
+async def read_live_measures(
+    context: ScoreContext,
+    start_measure: int,
+    end_measure: int,
+    staff: int = 0,
+    voice: int = 1,
+) -> MeasuresRead:
+    """Read all notes, rests and markings in a MuseScore measure range.
+
+    Returns event ticks, pitches, durations, articulations, chord symbols,
+    dynamics, tempo marks, staff text and overlapping hairpins for one voice
+    and staff. Call again for another voice or staff. MuseScore only.
+
+    Args:
+        start_measure: First measure (1-indexed).
+        end_measure: Last measure (inclusive, 1-indexed).
+        staff: Staff index (0-indexed).
+        voice: Voice number (1-4).
+    """
+    require_measure_range(start_measure, end_measure)
+    if staff < 0:
+        raise ToolError("staff must be >= 0.")
+    if not 1 <= voice <= 4:
+        raise ToolError("voice must be between 1 and 4.")
+    return await require_bridge(context).read_measures(
+        start_measure, end_measure, staff, voice
+    )
 
 
 class MeasureContent(Result):
@@ -130,5 +162,10 @@ async def get_selection_properties(context: ScoreContext) -> SelectionProperties
 
 
 def register(server: MCPServer) -> None:
-    for tool in (read_passage, get_measure_content, get_selection_properties):
+    for tool in (
+        read_live_measures,
+        read_passage,
+        get_measure_content,
+        get_selection_properties,
+    ):
         server.tool()(tool)

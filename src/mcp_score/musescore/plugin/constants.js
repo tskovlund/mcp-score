@@ -31,6 +31,15 @@ var dynamicVelocities = {
     "fz": 112
 };
 
+// Dynamic letter -> SMuFL symbol.
+var dynamicLetterSymbols = {
+    "p": "dynamicPiano", "m": "dynamicMezzo", "f": "dynamicForte",
+    "s": "dynamicSforzando", "z": "dynamicZ", "r": "dynamicRinforzando"
+};
+
+// Hairpin type -> MuseScore HairpinType (plugin.HairpinType needs 4.6).
+var hairpinTypes = { "crescendo": 0, "diminuendo": 1 };
+
 // Semitone interval (0-11, upward) -> change in tonal pitch class.
 // Gives the conventional spelling for each interval: a minor second
 // up spells C as Db (tpc -5), a major second up as D (tpc +2), and
@@ -48,3 +57,12 @@ var maxMidiPitch = 127;
 
 // Tracks per staff in MuseScore (four voices).
 var voicesPerStaff = 4;
+
+// Number of strings -> MuseScore StaffTypes id of its common tablature.
+var tablatureStaffTypes = { 4: 9, 5: 12, 6: 6, 7: 19 };
+
+// Drums that MuseScore's default drumset puts in the second voice: both bass
+// drums and the pedal hi-hat. Only used where the plugin API cannot read the
+// drumset (before MuseScore 4.6).
+var secondVoiceDrums = [35, 36, 44];
+var closedHiHatPitch = 42;

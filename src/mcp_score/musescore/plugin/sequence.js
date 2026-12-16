@@ -3,7 +3,9 @@
 .import "score.js" as Score
 .import "reading.js" as Reading
 .import "editing.js" as Editing
+.import "dynamics.js" as Dynamics
 .import "selection.js" as Selection
+.import "passage.js" as Passage
 
 // What each step runs. Editing steps use the `apply*` form so the whole
 // sequence shares the caller's undo step.
@@ -12,17 +14,22 @@ var steps = {
     "goToMeasure":          Reading.goToMeasure,
     "goToStaff":            Reading.goToStaff,
     "addNote":              Editing.applyAddNote,
+    "addPart":              Editing.applyAddPart,
     "addRehearsalMark":     Editing.applyAddRehearsalMark,
     "setBarline":           Editing.applySetBarline,
     "setKeySignature":      Editing.applySetKeySignature,
     "setTimeSignature":     Editing.applySetTimeSignature,
     "setTempo":             Editing.applySetTempo,
     "addChordSymbol":       Editing.applyAddChordSymbol,
-    "addDynamic":           Editing.applyAddDynamic,
+    "addDynamic":           Dynamics.applyAddDynamic,
+    "addHairpin":           Dynamics.applyAddHairpin,
     "appendMeasures":       Editing.applyAppendMeasures,
     "selectCurrentMeasure": Selection.applySelectCurrentMeasure,
     "selectCustomRange":    Selection.applySelectCustomRange,
-    "transpose":            Selection.applyTranspose
+    "transpose":            Selection.applyTranspose,
+    "writePassage":         Passage.applyWritePassage,
+    "setKeySignatureAll":   Passage.applySetKeySignatureAll,
+    "setTempoFixed":        Passage.applySetTempoFixed
 };
 
 /// Execute one step inside the caller's undo step.

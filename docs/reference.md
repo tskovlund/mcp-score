@@ -120,6 +120,29 @@ measure by measure, so a passage comes back as one entry per measure with
 the element at the start of that measure. Dorico's Remote Control API has
 no cursor: the only thing it can read is the selection's properties.
 
+### `read_live_measures`
+
+Read all notes, rests and markings in a MuseScore measure range.
+
+Returns event ticks, pitches, durations, articulations, chord symbols,
+dynamics, tempo marks, staff text and overlapping hairpins for one voice
+and staff. Call again for another voice or staff. MuseScore only.
+
+| Parameter       | Type  | Default    | Description                          |
+| --------------- | ----- | ---------- | ------------------------------------ |
+| `start_measure` | `int` | (required) | First measure (1-indexed).           |
+| `end_measure`   | `int` | (required) | Last measure (inclusive, 1-indexed). |
+| `staff`         | `int` | `0`        | Staff index (0-indexed).             |
+| `voice`         | `int` | `1`        | Voice number (1-4).                  |
+
+**Returns** `MeasuresRead`: Full measure events, key signatures and overlapping hairpins.
+
+| Field                    | Type                | Description |
+| ------------------------ | ------------------- | ----------- |
+| `measures`               | `list[ReadMeasure]` |             |
+| `key_signature_by_staff` | `list[int]`         |             |
+| `hairpins`               | `list[dict]`        |             |
+
 ### `read_passage`
 
 Read a range of measures in the live score, one entry per measure.
@@ -200,6 +223,77 @@ Dorico's Remote Control API triggers commands but cannot type into
 popovers or move the selection, so most of these tools work with MuseScore
 only.
 
+### `add_live_part`
+
+Add an instrument part to the open MuseScore score.
+
+The instrument ID comes from MuseScore's instrument catalog, for example
+``electric-bass`` or ``drumset``. The result gives the new staff index.
+
+| Parameter       | Type  | Default    | Description              |
+| --------------- | ----- | ---------- | ------------------------ |
+| `instrument_id` | `str` | (required) | MuseScore instrument ID. |
+
+**Returns** `PartAdded`: The instrument part MuseScore appended to the open score.
+
+| Field           | Type  | Description                                      |
+| --------------- | ----- | ------------------------------------------------ |
+| `name`          | `str` |                                                  |
+| `start_staff`   | `int` | First staff of the part (0-indexed).             |
+| `end_staff`     | `int` | Last staff of the part (0-indexed, inclusive).   |
+| `instrument_id` | `str` | MuseScore instrument ID used to create the part. |
+
+### `add_live_linked_tablature`
+
+Add a linked tablature staff below a guitar staff in MuseScore.
+
+The new staff shares its notes with the source staff. MuseScore chooses
+string and fret positions. Requires MuseScore 4.7 or later.
+
+| Parameter | Type  | Default    | Description                            |
+| --------- | ----- | ---------- | -------------------------------------- |
+| `staff`   | `int` | (required) | Source guitar staff index (0-indexed). |
+
+**Returns** `LinkedTablatureAdded`: The linked tablature staff MuseScore added to a guitar part.
+
+| Field   | Type  | Description |
+| ------- | ----- | ----------- |
+| `name`  | `str` |             |
+| `staff` | `int` |             |
+
+### `write_live_passage`
+
+Write a sequence of notes, chords and rests on one staff in MuseScore.
+
+Each event has a duration and either ``rest: true`` or a ``notes`` list.
+Notes use MIDI pitches; a list of several notes makes a chord. Writing
+starts at the given measure and advances through the score.
+
+For a tuplet, set ``tuplet`` on its first event only and give every event
+in it its written duration: an eighth-note triplet is three 1/8 events,
+the first with ``actual`` 3, ``normal`` 2 and ``duration`` 1/4. A tuplet
+cannot cross a barline.
+
+Use a second voice for notes that sound independently on one staff, such
+as a held string under a moving line.
+
+| Parameter | Type                 | Default    | Description                             |
+| --------- | -------------------- | ---------- | --------------------------------------- |
+| `measure` | `int`                | (required) | First measure (1-indexed).              |
+| `staff`   | `int`                | (required) | Staff index (0-indexed).                |
+| `events`  | `list[PassageEvent]` | (required) | Consecutive note, chord or rest events. |
+| `voice`   | `int`                | `1`        | Voice to write in (1-4, default: 1).    |
+
+**Returns** `PassageWritten`: Tick locations and any warnings from writing a sequence of events.
+
+| Field          | Type        | Description |
+| -------------- | ----------- | ----------- |
+| `ticks`        | `list[int]` |             |
+| `end_tick`     | `int`       |             |
+| `events`       | `int`       |             |
+| `cleared_text` | `int`       |             |
+| `warnings`     | `list[str]` |             |
+
 ### `add_live_note`
 
 Add a note at the start of a measure in the live score.
@@ -267,6 +361,10 @@ Not available with Dorico.
 
 Add a dynamic marking to a measure in the live score.
 
+Replaces a dynamic already at the start of that measure on the staff.
+MuseScore plays the marking from that point on; for a gradual change,
+lead into it with add_live_hairpin.
+
 Not available with Dorico.
 
 | Parameter | Type  | Default    | Description                                              |
@@ -281,6 +379,36 @@ Not available with Dorico.
 | --------- | ----- | ----------- |
 | `dynamic` | `str` |             |
 | `measure` | `int` |             |
+
+### `add_live_hairpin`
+
+Add a crescendo or diminuendo hairpin, so the volume changes gradually.
+
+The hairpin lasts to the end of ``end_measure`` and replaces any it
+overlaps on the staff. Playback moves from the dynamic in force to the one
+at the start of the next measure, so put a dynamic there with
+add_live_dynamic; without one the volume moves by a single level.
+Available with MuseScore only.
+
+| Parameter       | Type                          | Default    | Description                                           |
+| --------------- | ----------------------------- | ---------- | ----------------------------------------------------- |
+| `start_measure` | `int`                         | (required) | Measure where it begins (1-indexed).                  |
+| `end_measure`   | `int`                         | (required) | Measure at whose end it stops (inclusive, 1-indexed). |
+| `type`          | `"crescendo" \| "diminuendo"` | (required) | "crescendo" (louder) or "diminuendo" (softer).        |
+| `staff`         | `int`                         | `0`        | Staff index (0-indexed, default: 0).                  |
+| `start_beat`    | `int`                         | `1`        | Beat of start_measure where it begins (default: 1).   |
+
+**Returns** `HairpinAdded`.
+
+| Field           | Type  | Description                                         |
+| --------------- | ----- | --------------------------------------------------- |
+| `type`          | `str` |                                                     |
+| `staff`         | `int` |                                                     |
+| `start_measure` | `int` |                                                     |
+| `end_measure`   | `int` |                                                     |
+| `start_tick`    | `int` |                                                     |
+| `end_tick`      | `int` |                                                     |
+| `replaced`      | `int` | How many overlapping hairpins it took the place of. |
 
 ### `set_live_barline`
 
@@ -372,6 +500,27 @@ Not available with Dorico.
 | ---------------- | ----- | ----------- |
 | `count`          | `int` |             |
 | `total_measures` | `int` |             |
+
+### `delete_live_measures`
+
+Delete whole measures across all staves of the open MuseScore score.
+
+The bridge checks the resulting measure count before reporting success.
+MuseScore's notation canvas must have focus for its delete action; click
+the score page and retry if the bridge reports no change. The action is
+undoable.
+
+| Parameter       | Type  | Default    | Description                                    |
+| --------------- | ----- | ---------- | ---------------------------------------------- |
+| `start_measure` | `int` | (required) | First measure to delete (1-indexed).           |
+| `end_measure`   | `int` | (required) | Last measure to delete (inclusive, 1-indexed). |
+
+**Returns** `MeasuresDeleted`: A deleted measure range and the verified remaining measure count.
+
+| Field           | Type         | Description |
+| --------------- | ------------ | ----------- |
+| `deleted`       | `list[None]` |             |
+| `measure_count` | `int`        |             |
 
 ### `transpose_passage`
 
@@ -485,6 +634,9 @@ connection is required. The input is typically a MusicXML file
 (.musicxml, .xml, .mxl) but can be any file MuseScore opens, such as
 .mscz or .mid.
 
+MP3 and WAV can lack a score's plugin effects (see set_score_sounds):
+MuseScore may finish the export before the plugins have loaded.
+
 MuseScore is located from the MCP_SCORE_MUSESCORE_PATH environment
 variable, then PATH (mscore, musescore, mscore4portable, MuseScore4),
 then the platform default install location (macOS app bundle, Windows
@@ -507,6 +659,72 @@ environment.
 | `format`       | `str`         |                                                                          |
 | `warning`      | `str \| None` | Set when MuseScore wrote the output but did not exit cleanly afterwards. |
 
+## Sounds tools
+
+Sound tools: choose what the instruments of a saved score play with.
+
+### `get_score_sounds`
+
+List the sound, volume, reverb and effects of every part in a saved score.
+
+Reads the .mscz file, so unsaved changes in MuseScore do not show. No
+connection is needed.
+
+| Parameter    | Type  | Default    | Description             |
+| ------------ | ----- | ---------- | ----------------------- |
+| `score_path` | `str` | (required) | Path to the .mscz file. |
+
+**Returns** `ScoreSounds`.
+
+| Field               | Type              | Description                                                              |
+| ------------------- | ----------------- | ------------------------------------------------------------------------ |
+| `score_path`        | `str`             |                                                                          |
+| `parts`             | `list[PartSound]` |                                                                          |
+| `available_sounds`  | `list[str]`       | Names set_score_sounds accepts. Muse Sounds must also be installed.      |
+| `available_effects` | `dict`            | Effects set_score_sounds accepts, with the settings and presets of each. |
+
+### `set_score_sounds`
+
+Change playback sounds, levels or effects, writing a new copy of a saved score.
+
+MuseScore's Mixer is out of reach of the live connection, so this works
+on a saved .mscz file: have the user save first, then open the copy. The
+original is never changed. A sound plays only if its library is installed
+in MuseScore; Muse Sounds come from the Muse Hub application.
+
+Muse Sounds are often quieter or louder than MS Basic, so the balance
+between parts may need adjusting with ``volume_db`` afterwards.
+
+Effects run in the order given, like pedals: for a driven guitar, put
+"Amp Squeezer" on a clean guitar sound, an EQ before or after it, and
+delay or reverb last. Its ``drive`` and ``heat`` set the distortion and a
+lower ``mix`` blends the clean sound back in. It makes quiet parts much
+louder, so lower ``volume_db`` with it. "Amp Squeezer" is mono and is
+always followed by a PitchFix unit that puts its sound on both sides;
+PitchFix can blur chords slightly.
+
+An effect needs its plugin installed and MuseScore restarted since: Amp
+Squeezer is by Clack.DIGITAL, the others are the MuseFX plugins, all from
+Muse Hub. MuseScore leaves a missing plugin out without a warning. Check
+effects by playing the score in MuseScore: an audio file from
+render_score can miss them, because MuseScore may finish the export
+before the plugins have loaded.
+
+| Parameter     | Type                 | Default    | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------- | -------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `score_path`  | `str`                | (required) | Path to the .mscz file.                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `changes`     | `list[SoundSetting]` | (required) | One entry per part to change. ``part_id`` comes from get_score_sounds. ``sound`` is one of its available sounds: "auto" lets MuseScore pick the installed Muse Sound that fits the instrument, "MS Basic" is the built-in soundfont. ``volume_db`` is the Mixer volume (0 = unchanged level, -60 to 12) and ``reverb`` the level sent to the reverb (0 to 1). ``effects`` replaces all effects of the part ([] removes them); names, settings and presets are in get_score_sounds' available effects. |
+| `output_path` | `str \| None`        | `None`     | Where to write the copy (.mscz, must not exist yet). Defaults to the score's name with " (sounds)" added.                                                                                                                                                                                                                                                                                                                                                                                             |
+
+**Returns** `ScoreSounds`.
+
+| Field               | Type              | Description                                                              |
+| ------------------- | ----------------- | ------------------------------------------------------------------------ |
+| `score_path`        | `str`             |                                                                          |
+| `parts`             | `list[PartSound]` |                                                                          |
+| `available_sounds`  | `list[str]`       | Names set_score_sounds accepts. Muse Sounds must also be installed.      |
+| `available_effects` | `dict`            | Effects set_score_sounds accepts, with the settings and presets of each. |
+
 ## Result types
 
 ### `ApplicationReply`
@@ -519,14 +737,16 @@ Whatever fields the application sends.
 
 The cursor position and what is there.
 
-| Field     | Type              | Description                                                            |
-| --------- | ----------------- | ---------------------------------------------------------------------- |
-| `measure` | `int`             | Measure number (1-indexed).                                            |
-| `staff`   | `int`             | Staff index (0-indexed).                                               |
-| `voice`   | `int`             |                                                                        |
-| `beat`    | `int \| None`     | Beat within the measure (1-indexed), when the time signature is known. |
-| `tick`    | `int`             | Position in the application's internal ticks.                          |
-| `element` | `Element \| None` | The element at the cursor, or None on an empty position.               |
+| Field          | Type              | Description                                                            |
+| -------------- | ----------------- | ---------------------------------------------------------------------- |
+| `measure`      | `int`             | Measure number (1-indexed).                                            |
+| `staff`        | `int`             | Staff index (0-indexed).                                               |
+| `voice`        | `int`             |                                                                        |
+| `beat`         | `int \| None`     | Beat within the measure (1-indexed), when the time signature is known. |
+| `tick`         | `int`             | Position in the application's internal ticks.                          |
+| `repeat_start` | `bool \| None`    | Whether this measure starts a repeat, when available.                  |
+| `repeat_end`   | `bool \| None`    | Whether this measure ends a repeat, when available.                    |
+| `element`      | `Element \| None` | The element at the cursor, or None on an empty position.               |
 
 ### `Duration`
 
@@ -572,6 +792,26 @@ What sits at the cursor: a chord, a rest, a single note or something else.
 | `name`        | `str` |                                                |
 | `start_staff` | `int` | First staff of the part (0-indexed).           |
 | `end_staff`   | `int` | Last staff of the part (0-indexed, inclusive). |
+
+### `PartSound`
+
+| Field       | Type            | Description                                                   |
+| ----------- | --------------- | ------------------------------------------------------------- |
+| `part_id`   | `str`           |                                                               |
+| `part`      | `str`           |                                                               |
+| `sound`     | `str \| None`   | Null when MuseScore will choose a sound on opening the score. |
+| `volume_db` | `float`         |                                                               |
+| `reverb`    | `float \| None` | Level sent to the reverb, 0-1; null for MuseScore's default.  |
+| `effects`   | `list[str]`     | Active effects in the order the sound passes through them.    |
+
+### `ReadMeasure`
+
+Every event returned for one measure of a staff and voice.
+
+| Field     | Type         | Description |
+| --------- | ------------ | ----------- |
+| `measure` | `int`        |             |
+| `events`  | `list[dict]` |             |
 
 ### `TimeSignature`
 

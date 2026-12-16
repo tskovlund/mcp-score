@@ -10,17 +10,23 @@ only.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
+from mcp_score.bridge.inputs import PassageEvent
 from mcp_score.bridge.results import (
     BarlineSet,
     ChordSymbolAdded,
     CursorPosition,
     Duration,
     DynamicAdded,
+    HairpinAdded,
     KeySignatureSet,
+    LinkedTablatureAdded,
     MeasuresAppended,
+    MeasuresDeleted,
     NoteAdded,
+    PartAdded,
+    PassageWritten,
     RehearsalMarkAdded,
     TempoSet,
     TimeSignatureSet,
@@ -43,6 +49,77 @@ __all__ = ["register"]
 
 MIN_MIDI_PITCH = 0
 MAX_MIDI_PITCH = 127
+VOICES_PER_STAFF = 4
+
+
+@score_tool
+async def add_live_part(context: ScoreContext, instrument_id: str) -> PartAdded:
+    """Add an instrument part to the open MuseScore score.
+
+    The instrument ID comes from MuseScore's instrument catalog, for example
+    ``electric-bass`` or ``drumset``. The result gives the new staff index.
+
+    Args:
+        instrument_id: MuseScore instrument ID.
+    """
+    if not instrument_id.strip():
+        raise ToolError("instrument_id must not be empty.")
+    return await require_bridge(context).add_part(instrument_id)
+
+
+@score_tool
+async def add_live_linked_tablature(
+    context: ScoreContext, staff: int
+) -> LinkedTablatureAdded:
+    """Add a linked tablature staff below a guitar staff in MuseScore.
+
+    The new staff shares its notes with the source staff. MuseScore chooses
+    string and fret positions. Requires MuseScore 4.7 or later.
+
+    Args:
+        staff: Source guitar staff index (0-indexed).
+    """
+    if staff < 0:
+        raise ToolError("staff must be >= 0.")
+    return await require_bridge(context).add_linked_tablature(staff)
+
+
+@score_tool
+async def write_live_passage(
+    context: ScoreContext,
+    measure: int,
+    staff: int,
+    events: list[PassageEvent],
+    voice: int = 1,
+) -> PassageWritten:
+    """Write a sequence of notes, chords and rests on one staff in MuseScore.
+
+    Each event has a duration and either ``rest: true`` or a ``notes`` list.
+    Notes use MIDI pitches; a list of several notes makes a chord. Writing
+    starts at the given measure and advances through the score.
+
+    For a tuplet, set ``tuplet`` on its first event only and give every event
+    in it its written duration: an eighth-note triplet is three 1/8 events,
+    the first with ``actual`` 3, ``normal`` 2 and ``duration`` 1/4. A tuplet
+    cannot cross a barline.
+
+    Use a second voice for notes that sound independently on one staff, such
+    as a held string under a moving line.
+
+    Args:
+        measure: First measure (1-indexed).
+        staff: Staff index (0-indexed).
+        events: Consecutive note, chord or rest events.
+        voice: Voice to write in (1-4, default: 1).
+    """
+    require_measure(measure)
+    if staff < 0:
+        raise ToolError("staff must be >= 0.")
+    if not events:
+        raise ToolError("events must not be empty.")
+    if not 1 <= voice <= VOICES_PER_STAFF:
+        raise ToolError(f"voice must be between 1 and {VOICES_PER_STAFF}.")
+    return await require_bridge(context).write_passage(measure, staff, events, voice)
 
 
 @score_tool
@@ -122,6 +199,10 @@ async def add_live_dynamic(
 ) -> DynamicAdded:
     """Add a dynamic marking to a measure in the live score.
 
+    Replaces a dynamic already at the start of that measure on the staff.
+    MuseScore plays the marking from that point on; for a gradual change,
+    lead into it with add_live_hairpin.
+
     Not available with Dorico.
 
     Args:
@@ -133,6 +214,39 @@ async def add_live_dynamic(
     require_measure(measure)
     await navigate(bridge, measure, staff)
     return await bridge.add_dynamic(dynamic)
+
+
+@score_tool
+async def add_live_hairpin(
+    context: ScoreContext,
+    start_measure: int,
+    end_measure: int,
+    type: Literal["crescendo", "diminuendo"],
+    staff: int = 0,
+    start_beat: int = 1,
+) -> HairpinAdded:
+    """Add a crescendo or diminuendo hairpin, so the volume changes gradually.
+
+    The hairpin lasts to the end of ``end_measure`` and replaces any it
+    overlaps on the staff. Playback moves from the dynamic in force to the one
+    at the start of the next measure, so put a dynamic there with
+    add_live_dynamic; without one the volume moves by a single level.
+    Available with MuseScore only.
+
+    Args:
+        start_measure: Measure where it begins (1-indexed).
+        end_measure: Measure at whose end it stops (inclusive, 1-indexed).
+        type: "crescendo" (louder) or "diminuendo" (softer).
+        staff: Staff index (0-indexed, default: 0).
+        start_beat: Beat of start_measure where it begins (default: 1).
+    """
+    bridge = require_bridge(context)
+    require_measure_range(start_measure, end_measure)
+    if staff < 0:
+        raise ToolError("staff must be >= 0.")
+    if start_beat < 1:
+        raise ToolError("start_beat must be >= 1.")
+    return await bridge.add_hairpin(type, start_measure, end_measure, staff, start_beat)
 
 
 @score_tool
@@ -234,6 +348,25 @@ async def append_live_measures(
 
 
 @score_tool
+async def delete_live_measures(
+    context: ScoreContext, start_measure: int, end_measure: int
+) -> MeasuresDeleted:
+    """Delete whole measures across all staves of the open MuseScore score.
+
+    The bridge checks the resulting measure count before reporting success.
+    MuseScore's notation canvas must have focus for its delete action; click
+    the score page and retry if the bridge reports no change. The action is
+    undoable.
+
+    Args:
+        start_measure: First measure to delete (1-indexed).
+        end_measure: Last measure to delete (inclusive, 1-indexed).
+    """
+    require_measure_range(start_measure, end_measure)
+    return await require_bridge(context).delete_measures(start_measure, end_measure)
+
+
+@score_tool
 async def transpose_passage(
     context: ScoreContext,
     start_measure: int,
@@ -272,15 +405,20 @@ async def undo_last_action(context: ScoreContext) -> CursorPosition:
 
 def register(server: MCPServer) -> None:
     for tool in (
+        add_live_part,
+        add_live_linked_tablature,
+        write_live_passage,
         add_live_note,
         add_live_rehearsal_mark,
         add_live_chord_symbol,
         add_live_dynamic,
+        add_live_hairpin,
         set_live_barline,
         set_live_key_signature,
         set_live_time_signature,
         set_live_tempo,
         append_live_measures,
+        delete_live_measures,
         transpose_passage,
         undo_last_action,
     ):

@@ -34,19 +34,25 @@ EXPECTED_TOOLS: frozenset[str] = frozenset(
         "get_live_score_info",
         "ping_score_app",
         # analysis
+        "read_live_measures",
         "read_passage",
         "get_measure_content",
         "get_selection_properties",
         # manipulation
+        "add_live_part",
+        "add_live_linked_tablature",
+        "write_live_passage",
         "add_live_note",
         "add_live_rehearsal_mark",
         "add_live_chord_symbol",
         "add_live_dynamic",
+        "add_live_hairpin",
         "set_live_barline",
         "set_live_key_signature",
         "set_live_time_signature",
         "set_live_tempo",
         "append_live_measures",
+        "delete_live_measures",
         "transpose_passage",
         "undo_last_action",
         # generate
@@ -54,6 +60,9 @@ EXPECTED_TOOLS: frozenset[str] = frozenset(
         "score_generation_guide",
         # render
         "render_score",
+        # sounds
+        "get_score_sounds",
+        "set_score_sounds",
     }
 )
 """Every tool the server must offer, across all tool modules."""

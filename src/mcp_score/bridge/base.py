@@ -14,6 +14,7 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from mcp_score.bridge.inputs import PassageEvent
     from mcp_score.bridge.results import (
         BarlineSet,
         ChordSymbolAdded,
@@ -21,9 +22,15 @@ if TYPE_CHECKING:
         CursorPosition,
         Duration,
         DynamicAdded,
+        HairpinAdded,
         KeySignatureSet,
+        LinkedTablatureAdded,
         MeasuresAppended,
+        MeasuresDeleted,
+        MeasuresRead,
         NoteAdded,
+        PartAdded,
+        PassageWritten,
         RehearsalMarkAdded,
         ScoreInfo,
         SelectedRange,
@@ -114,6 +121,12 @@ class ScoreBridge(ABC):
     async def get_properties(self) -> SelectionProperties:
         """Properties of the current selection."""
 
+    async def read_measures(
+        self, first: int, last: int, staff: int, voice: int = 1
+    ) -> MeasuresRead:
+        """Read every event in a voice over a measure range, when supported."""
+        raise BridgeError(f"{self.application_name} cannot read full measures")
+
     # ── Navigation and selection ────────────────────────────────────
 
     @abstractmethod
@@ -175,6 +188,35 @@ class ScoreBridge(ABC):
     @abstractmethod
     async def append_measures(self, count: int) -> MeasuresAppended:
         """Append empty measures to the end of the score."""
+
+    async def delete_measures(self, first: int, last: int) -> MeasuresDeleted:
+        """Delete an inclusive range of whole measures, when supported."""
+        raise BridgeError(f"{self.application_name} cannot delete measures")
+
+    async def add_part(self, instrument_id: str) -> PartAdded:
+        """Append a MuseScore instrument part to the open score."""
+        raise BridgeError(f"{self.application_name} cannot add instrument parts")
+
+    async def add_linked_tablature(self, staff: int) -> LinkedTablatureAdded:
+        """Add linked guitar tablature below the selected source staff."""
+        raise BridgeError(f"{self.application_name} cannot add linked tablature")
+
+    async def write_passage(
+        self, measure: int, staff: int, events: list[PassageEvent], voice: int = 1
+    ) -> PassageWritten:
+        """Write sequential notes and rests in one voice (1-4) of a staff."""
+        raise BridgeError(f"{self.application_name} cannot write passages")
+
+    async def add_hairpin(
+        self,
+        hairpin_type: str,
+        start_measure: int,
+        end_measure: int,
+        staff: int,
+        start_beat: int = 1,
+    ) -> HairpinAdded:
+        """Add a crescendo or diminuendo lasting to the end of *end_measure*."""
+        raise BridgeError(f"{self.application_name} cannot add hairpins")
 
     @abstractmethod
     async def transpose(self, semitones: int) -> Transposed:
