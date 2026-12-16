@@ -21,6 +21,7 @@ from mcp_score.bridge.results import (
     DynamicAdded,
     HairpinAdded,
     KeySignatureSet,
+    LinkedTablatureAdded,
     MeasuresAppended,
     NoteAdded,
     PartAdded,
@@ -63,6 +64,23 @@ async def add_live_part(context: ScoreContext, instrument_id: str) -> PartAdded:
     if not instrument_id.strip():
         raise ToolError("instrument_id must not be empty.")
     return await require_bridge(context).add_part(instrument_id)
+
+
+@score_tool
+async def add_live_linked_tablature(
+    context: ScoreContext, staff: int
+) -> LinkedTablatureAdded:
+    """Add a linked tablature staff below a guitar staff in MuseScore.
+
+    The new staff shares its notes with the source staff. MuseScore chooses
+    string and fret positions. Requires MuseScore 4.7 or later.
+
+    Args:
+        staff: Source guitar staff index (0-indexed).
+    """
+    if staff < 0:
+        raise ToolError("staff must be >= 0.")
+    return await require_bridge(context).add_linked_tablature(staff)
 
 
 @score_tool
@@ -368,6 +386,7 @@ async def undo_last_action(context: ScoreContext) -> CursorPosition:
 def register(server: MCPServer) -> None:
     for tool in (
         add_live_part,
+        add_live_linked_tablature,
         write_live_passage,
         add_live_note,
         add_live_rehearsal_mark,

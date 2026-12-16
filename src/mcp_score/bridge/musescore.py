@@ -23,7 +23,9 @@ from mcp_score.bridge.results import (
     DynamicAdded,
     HairpinAdded,
     KeySignatureSet,
+    LinkedTablatureAdded,
     MeasuresAppended,
+    MeasuresRead,
     NoteAdded,
     PartAdded,
     PassageWritten,
@@ -57,10 +59,12 @@ class MuseScoreCommand(StrEnum):
     PING = "ping"
     GET_SCORE = "getScore"
     GET_CURSOR_INFO = "getCursorInfo"
+    READ_MEASURES = "readMeasures"
     GO_TO_MEASURE = "goToMeasure"
     GO_TO_STAFF = "goToStaff"
     ADD_NOTE = "addNote"
     ADD_PART = "addPart"
+    ADD_LINKED_TABLATURE = "addLinkedTablature"
     WRITE_PASSAGE = "writePassage"
     ADD_REHEARSAL_MARK = "addRehearsalMark"
     ADD_CHORD_SYMBOL = "addChordSymbol"
@@ -132,6 +136,15 @@ class MuseScoreBridge(WebSocketBridge):
     async def get_cursor_info(self) -> CursorInfo:
         return await self._run(CursorInfo, MuseScoreCommand.GET_CURSOR_INFO)
 
+    async def read_measures(
+        self, first: int, last: int, staff: int, voice: int = 1
+    ) -> MeasuresRead:
+        return await self._run(
+            MeasuresRead,
+            MuseScoreCommand.READ_MEASURES,
+            {"from": first, "to": last, "staff": staff, "voice": voice - 1},
+        )
+
     async def get_properties(self) -> SelectionProperties:
         """The cursor position is the closest MuseScore has to selection properties."""
         return SelectionProperties(cursor=await self.get_cursor_info())
@@ -183,6 +196,13 @@ class MuseScoreBridge(WebSocketBridge):
     async def add_part(self, instrument_id: str) -> PartAdded:
         return await self._run(
             PartAdded, MuseScoreCommand.ADD_PART, {"instrumentId": instrument_id}
+        )
+
+    async def add_linked_tablature(self, staff: int) -> LinkedTablatureAdded:
+        return await self._run(
+            LinkedTablatureAdded,
+            MuseScoreCommand.ADD_LINKED_TABLATURE,
+            {"staff": staff},
         )
 
     async def write_passage(

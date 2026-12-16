@@ -7,6 +7,8 @@ against it. The bridges build them from the applications' replies.
 
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict
 
 __all__ = [
@@ -17,6 +19,8 @@ __all__ = [
     "CursorPosition",
     "Duration",
     "DynamicAdded",
+    "MeasuresRead",
+    "LinkedTablatureAdded",
     "HairpinAdded",
     "Element",
     "KeySignatureSet",
@@ -80,6 +84,13 @@ class PartAdded(Part):
     """MuseScore instrument ID used to create the part."""
 
 
+class LinkedTablatureAdded(Result):
+    """The linked tablature staff MuseScore added to a guitar part."""
+
+    name: str
+    staff: int
+
+
 class PassageWritten(Result):
     """Tick locations and any warnings from writing a sequence of events."""
 
@@ -88,6 +99,21 @@ class PassageWritten(Result):
     events: int
     cleared_text: int
     warnings: list[str]
+
+
+class ReadMeasure(Result):
+    """Every event returned for one measure of a staff and voice."""
+
+    measure: int
+    events: list[dict[str, Any]]
+
+
+class MeasuresRead(Result):
+    """Full measure events, key signatures and overlapping hairpins."""
+
+    measures: list[ReadMeasure]
+    key_signature_by_staff: list[int]
+    hairpins: list[dict[str, Any]]
 
 
 class ScoreInfo(Result):

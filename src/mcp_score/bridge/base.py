@@ -24,7 +24,9 @@ if TYPE_CHECKING:
         DynamicAdded,
         HairpinAdded,
         KeySignatureSet,
+        LinkedTablatureAdded,
         MeasuresAppended,
+        MeasuresRead,
         NoteAdded,
         PartAdded,
         PassageWritten,
@@ -118,6 +120,12 @@ class ScoreBridge(ABC):
     async def get_properties(self) -> SelectionProperties:
         """Properties of the current selection."""
 
+    async def read_measures(
+        self, first: int, last: int, staff: int, voice: int = 1
+    ) -> MeasuresRead:
+        """Read every event in a voice over a measure range, when supported."""
+        raise BridgeError(f"{self.application_name} cannot read full measures")
+
     # ── Navigation and selection ────────────────────────────────────
 
     @abstractmethod
@@ -183,6 +191,10 @@ class ScoreBridge(ABC):
     async def add_part(self, instrument_id: str) -> PartAdded:
         """Append a MuseScore instrument part to the open score."""
         raise BridgeError(f"{self.application_name} cannot add instrument parts")
+
+    async def add_linked_tablature(self, staff: int) -> LinkedTablatureAdded:
+        """Add linked guitar tablature below the selected source staff."""
+        raise BridgeError(f"{self.application_name} cannot add linked tablature")
 
     async def write_passage(
         self, measure: int, staff: int, events: list[PassageEvent], voice: int = 1

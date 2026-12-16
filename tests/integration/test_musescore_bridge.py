@@ -131,6 +131,19 @@ class TestMuseScoreBridgeReadsFixture:
         assert score.measure_count == _FIXTURE_MEASURE_COUNT
 
     @pytest.mark.anyio()
+    async def test_read_measures_returns_all_fixture_notes(self) -> None:
+        async with _connected_bridge() as bridge:
+            reading = await bridge.read_measures(1, 1, _FIRST_STAFF)
+
+        notes = [
+            note["pitch"]
+            for event in reading.measures[0].events
+            for note in event.get("notes", [])
+        ]
+        assert notes == [60, 62, 64, 65]
+        assert reading.measures[0].measure == 1
+
+    @pytest.mark.anyio()
     async def test_go_to_measure_out_of_range_raises(self) -> None:
         # Arrange
         async with _connected_bridge() as bridge:
@@ -209,6 +222,30 @@ class TestMuseScoreBridgeModifiesScore:
         assert after_add.parts[-1].name == added.name
         assert written.events == 1
         assert note_after.pitch == 38
+        assert restored.part_count == before.part_count
+
+    @pytest.mark.anyio()
+    async def test_add_linked_tablature_then_undo_restores_staves(self) -> None:
+        async with _connected_bridge() as bridge:
+            before = await bridge.get_score()
+            guitar = await bridge.add_part("electric-guitar")
+            try:
+                try:
+                    tab = await bridge.add_linked_tablature(guitar.start_staff)
+                except BridgeError as error:
+                    if "needs MuseScore 4.7" in str(error):
+                        pytest.skip(str(error))
+                    raise
+                after_add = await bridge.get_score()
+                await bridge.undo()  # linked staff
+                after_undo = await bridge.get_score()
+                assert tab.staff == guitar.end_staff + 1
+                assert after_add.parts[-1].end_staff == tab.staff
+                assert after_undo.parts[-1].end_staff == guitar.end_staff
+            finally:
+                await bridge.undo()  # guitar part
+            restored = await bridge.get_score()
+
         assert restored.part_count == before.part_count
 
     @pytest.mark.anyio()

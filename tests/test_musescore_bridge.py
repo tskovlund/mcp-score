@@ -520,6 +520,56 @@ class TestMuseScoreBridgeFraming:
         assert score.time_signature is None
 
     @pytest.mark.anyio()
+    async def test_read_measures_preserves_events_and_converts_result_keys(
+        self,
+    ) -> None:
+        bridge, connection = await _connected_bridge(
+            {
+                "result": {
+                    "measures": [
+                        {
+                            "measure": 2,
+                            "events": [
+                                {"tick": 1920, "dur": "1/4", "notes": [{"pitch": 60}]},
+                                {"tick": 2400, "rest": "1/4"},
+                            ],
+                        }
+                    ],
+                    "keySignatureByStaff": [0],
+                    "hairpins": [
+                        {"type": "crescendo", "startTick": 1920, "endTick": 3840}
+                    ],
+                }
+            }
+        )
+
+        reading = await bridge.read_measures(2, 2, 0, 1)
+
+        assert sent_payloads(connection) == [
+            {
+                "command": "readMeasures",
+                "params": {"from": 2, "to": 2, "staff": 0, "voice": 0},
+            }
+        ]
+        assert reading.measures[0].events[0]["notes"] == [{"pitch": 60}]
+        assert reading.measures[0].events[1]["rest"] == "1/4"
+        assert reading.hairpins[0]["start_tick"] == 1920
+
+    @pytest.mark.anyio()
+    async def test_add_linked_tablature_reports_new_staff(self) -> None:
+        bridge, connection = await _connected_bridge(
+            {"result": {"name": "Electric Guitar", "staff": 2}}
+        )
+
+        result = await bridge.add_linked_tablature(0)
+
+        assert result.name == "Electric Guitar"
+        assert result.staff == 2
+        assert sent_payloads(connection) == [
+            {"command": "addLinkedTablature", "params": {"staff": 0}}
+        ]
+
+    @pytest.mark.anyio()
     async def test_process_sequence_sends_steps_and_returns_raw_reply(self) -> None:
         # Arrange
         steps = [{"action": "goToMeasure", "params": {"measure": 1}}]

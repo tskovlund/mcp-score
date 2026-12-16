@@ -120,6 +120,29 @@ measure by measure, so a passage comes back as one entry per measure with
 the element at the start of that measure. Dorico's Remote Control API has
 no cursor: the only thing it can read is the selection's properties.
 
+### `read_live_measures`
+
+Read all notes, rests and markings in a MuseScore measure range.
+
+Returns event ticks, pitches, durations, articulations, chord symbols,
+dynamics, tempo marks, staff text and overlapping hairpins for one voice
+and staff. Call again for another voice or staff. MuseScore only.
+
+| Parameter       | Type  | Default    | Description                          |
+| --------------- | ----- | ---------- | ------------------------------------ |
+| `start_measure` | `int` | (required) | First measure (1-indexed).           |
+| `end_measure`   | `int` | (required) | Last measure (inclusive, 1-indexed). |
+| `staff`         | `int` | `0`        | Staff index (0-indexed).             |
+| `voice`         | `int` | `1`        | Voice number (1-4).                  |
+
+**Returns** `MeasuresRead`: Full measure events, key signatures and overlapping hairpins.
+
+| Field                    | Type                | Description |
+| ------------------------ | ------------------- | ----------- |
+| `measures`               | `list[ReadMeasure]` |             |
+| `key_signature_by_staff` | `list[int]`         |             |
+| `hairpins`               | `list[dict]`        |             |
+
 ### `read_passage`
 
 Read a range of measures in the live score, one entry per measure.
@@ -219,6 +242,24 @@ The instrument ID comes from MuseScore's instrument catalog, for example
 | `start_staff`   | `int` | First staff of the part (0-indexed).             |
 | `end_staff`     | `int` | Last staff of the part (0-indexed, inclusive).   |
 | `instrument_id` | `str` | MuseScore instrument ID used to create the part. |
+
+### `add_live_linked_tablature`
+
+Add a linked tablature staff below a guitar staff in MuseScore.
+
+The new staff shares its notes with the source staff. MuseScore chooses
+string and fret positions. Requires MuseScore 4.7 or later.
+
+| Parameter | Type  | Default    | Description                            |
+| --------- | ----- | ---------- | -------------------------------------- |
+| `staff`   | `int` | (required) | Source guitar staff index (0-indexed). |
+
+**Returns** `LinkedTablatureAdded`: The linked tablature staff MuseScore added to a guitar part.
+
+| Field   | Type  | Description |
+| ------- | ----- | ----------- |
+| `name`  | `str` |             |
+| `staff` | `int` |             |
 
 ### `write_live_passage`
 
@@ -741,6 +782,15 @@ What sits at the cursor: a chord, a rest, a single note or something else.
 | `volume_db` | `float`         |                                                               |
 | `reverb`    | `float \| None` | Level sent to the reverb, 0-1; null for MuseScore's default.  |
 | `effects`   | `list[str]`     | Active effects in the order the sound passes through them.    |
+
+### `ReadMeasure`
+
+Every event returned for one measure of a staff and voice.
+
+| Field     | Type         | Description |
+| --------- | ------------ | ----------- |
+| `measure` | `int`        |             |
+| `events`  | `list[dict]` |             |
 
 ### `TimeSignature`
 

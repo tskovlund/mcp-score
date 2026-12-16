@@ -34,11 +34,13 @@ EXPECTED_TOOLS: frozenset[str] = frozenset(
         "get_live_score_info",
         "ping_score_app",
         # analysis
+        "read_live_measures",
         "read_passage",
         "get_measure_content",
         "get_selection_properties",
         # manipulation
         "add_live_part",
+        "add_live_linked_tablature",
         "write_live_passage",
         "add_live_note",
         "add_live_rehearsal_mark",
