@@ -16,6 +16,7 @@ import pytest
 from pydantic import BaseModel
 
 from mcp_score.bridge import BridgeError
+from mcp_score.bridge.inputs import PassageEvent, PassageNote, Tuplet
 from mcp_score.bridge.musescore import DEFAULT_PORT, MuseScoreBridge
 from mcp_score.bridge.results import (
     BarlineSet,
@@ -25,11 +26,14 @@ from mcp_score.bridge.results import (
     Duration,
     DynamicAdded,
     Element,
+    HairpinAdded,
     KeySignatureSet,
     MeasuresAppended,
     Note,
     NoteAdded,
     Part,
+    PartAdded,
+    PassageWritten,
     RehearsalMarkAdded,
     SelectedRange,
     SelectionProperties,
@@ -238,11 +242,155 @@ class TestMuseScoreBridgeFraming:
                 id="add_dynamic",
             ),
             pytest.param(
+                partial(
+                    MuseScoreBridge.add_hairpin,
+                    hairpin_type="crescendo",
+                    start_measure=3,
+                    end_measure=4,
+                    staff=2,
+                    start_beat=3,
+                ),
+                {
+                    "command": "addHairpin",
+                    "params": {
+                        "type": "crescendo",
+                        "startMeasure": 3,
+                        "endMeasure": 4,
+                        "staff": 2,
+                        "startBeat": 3,
+                    },
+                },
+                {
+                    "type": "crescendo",
+                    "staff": 2,
+                    "startMeasure": 3,
+                    "endMeasure": 4,
+                    "startTick": 4800,
+                    "endTick": 7680,
+                    "replaced": 0,
+                },
+                HairpinAdded(
+                    type="crescendo",
+                    staff=2,
+                    start_measure=3,
+                    end_measure=4,
+                    start_tick=4800,
+                    end_tick=7680,
+                    replaced=0,
+                ),
+                id="add_hairpin",
+            ),
+            pytest.param(
                 partial(MuseScoreBridge.set_barline, barline_type="endRepeat"),
                 {"command": "setBarline", "params": {"type": "endRepeat"}},
                 {"barlineType": "endRepeat", "measure": 3},
                 BarlineSet(barline_type="endRepeat", measure=3),
                 id="set_barline",
+            ),
+            pytest.param(
+                partial(MuseScoreBridge.add_part, instrument_id="electric-bass"),
+                {"command": "addPart", "params": {"instrumentId": "electric-bass"}},
+                {
+                    "instrumentId": "electric-bass",
+                    "name": "Electric Bass",
+                    "startStaff": 2,
+                    "endStaff": 2,
+                },
+                PartAdded(
+                    instrument_id="electric-bass",
+                    name="Electric Bass",
+                    start_staff=2,
+                    end_staff=2,
+                ),
+                id="add_part",
+            ),
+            pytest.param(
+                partial(
+                    MuseScoreBridge.write_passage,
+                    measure=3,
+                    staff=2,
+                    voice=2,
+                    events=[
+                        PassageEvent(
+                            duration=Duration(numerator=1, denominator=4),
+                            notes=[PassageNote(pitch=38)],
+                        )
+                    ],
+                ),
+                {
+                    "command": "writePassage",
+                    "params": {
+                        "measure": 3,
+                        "staff": 2,
+                        "voice": 1,
+                        "events": [
+                            {
+                                "duration": {"numerator": 1, "denominator": 4},
+                                "rest": False,
+                                "notes": [{"pitch": 38}],
+                            }
+                        ],
+                    },
+                },
+                {
+                    "ticks": [3840],
+                    "endTick": 4320,
+                    "events": 1,
+                    "clearedText": 0,
+                    "warnings": [],
+                },
+                PassageWritten(
+                    ticks=[3840], end_tick=4320, events=1, cleared_text=0, warnings=[]
+                ),
+                id="write_passage",
+            ),
+            pytest.param(
+                partial(
+                    MuseScoreBridge.write_passage,
+                    measure=1,
+                    staff=0,
+                    events=[
+                        PassageEvent(
+                            duration=Duration(numerator=1, denominator=8),
+                            rest=True,
+                            tuplet=Tuplet(
+                                actual=3,
+                                normal=2,
+                                duration=Duration(numerator=1, denominator=4),
+                            ),
+                        )
+                    ],
+                ),
+                {
+                    "command": "writePassage",
+                    "params": {
+                        "measure": 1,
+                        "staff": 0,
+                        "voice": 0,
+                        "events": [
+                            {
+                                "duration": {"numerator": 1, "denominator": 8},
+                                "rest": True,
+                                "tuplet": {
+                                    "actual": 3,
+                                    "normal": 2,
+                                    "duration": {"numerator": 1, "denominator": 4},
+                                },
+                            }
+                        ],
+                    },
+                },
+                {
+                    "ticks": [0],
+                    "endTick": 160,
+                    "events": 1,
+                    "clearedText": 0,
+                    "warnings": [],
+                },
+                PassageWritten(
+                    ticks=[0], end_tick=160, events=1, cleared_text=0, warnings=[]
+                ),
+                id="write_passage-tuplet",
             ),
             pytest.param(
                 partial(MuseScoreBridge.set_key_signature, fifths=-2),

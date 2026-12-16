@@ -63,6 +63,157 @@ function addNote(plugin, params) {
     return Score.withUndoStep(plugin, "addNote", function() { return applyAddNote(plugin, params); });
 }
 
+/// Copy every key signature of the score onto the staves of a new part.
+/// MuseScore's appendPart leaves them without one, in C major.
+function copyKeySignatures(plugin, newPart) {
+    // Percussion staves have no key signature.
+    if (newPart.hasDrumStaff) return;
+    var score = plugin.curScore;
+    var sourceTrack = null;
+    for (var i = 0; i < score.parts.length && sourceTrack === null; i++) {
+        var part = score.parts[i];
+        if (part.startTrack !== newPart.startTrack && !part.hasDrumStaff) sourceTrack = part.startTrack;
+    }
+    if (sourceTrack === null) return;
+
+    // Collect first: adding elements while walking changes the segments.
+    var sources = [];
+    for (var segment = score.firstSegment(); segment; segment = segment.next) {
+        var element = segment.elementAt(sourceTrack);
+        // Generated ones are the repeats MuseScore draws on each new system.
+        if (element && element.type === plugin.Element.KEYSIG && !element.generated) {
+            sources.push({ tick: segment.tick, keySignature: element });
+        }
+    }
+    for (var track = newPart.startTrack; track < newPart.endTrack; track += Constants.voicesPerStaff) {
+        for (var j = 0; j < sources.length; j++) {
+            var cursor = score.newCursor();
+            cursor.track = track;
+            cursor.rewindToTick(sources[j].tick);
+            addKeySignatureCopy(plugin, cursor, sources[j].keySignature);
+        }
+    }
+}
+
+/// Add a copy of a key signature from another staff at the cursor, with the
+/// written key this staff's instrument needs.
+function addKeySignatureCopy(plugin, cursor, source) {
+    var copy = source.clone();
+    cursor.add(copy);
+    // Before MuseScore 4.6 the API cannot read keys, so a transposing
+    // instrument keeps the source staff's written key.
+    if (source.concertKey === undefined) return;
+
+    // MuseScore works out the written key when the concert key is set on an
+    // element in the score, but only registers it with the staff when the
+    // element is added. So add the corrected one again. Setting the value it
+    // already has does nothing, hence the detour over another key.
+    copy.concertKey = source.concertKey === 0 ? 1 : 0;
+    copy.concertKey = source.concertKey;
+    if (copy.actualKey === source.actualKey) {
+        plugin.removeElement(copy);
+        cursor.add(source.clone());
+        return;
+    }
+    var transposed = copy.clone();
+    plugin.removeElement(copy);
+    cursor.add(transposed);
+}
+
+/// Append an instrument part to the open score by MuseScore instrument ID,
+/// in the key of the rest of the score.
+/// Params: { instrumentId }
+function applyAddPart(plugin, params) {
+    if (typeof params.instrumentId !== "string" || params.instrumentId.length === 0) {
+        return { error: "Missing required parameter: instrumentId" };
+    }
+    var score = plugin.curScore;
+    var before = score.parts.length;
+    score.appendPart(params.instrumentId);
+    if (score.parts.length !== before + 1) {
+        return { error: "MuseScore could not add instrument: " + params.instrumentId };
+    }
+    var part = score.parts[before];
+    copyKeySignatures(plugin, part);
+    return { result: {
+        instrumentId: params.instrumentId,
+        name: part.partName,
+        startStaff: part.startTrack / Constants.voicesPerStaff,
+        endStaff: part.endTrack / Constants.voicesPerStaff - 1
+    } };
+}
+
+function addPart(plugin, params) {
+    return Score.withUndoStep(plugin, "addPart", function() { return applyAddPart(plugin, params); });
+}
+
+/// The part a staff belongs to, or null.
+function partOfStaff(plugin, staff) {
+    var track = staff * Constants.voicesPerStaff;
+    var parts = plugin.curScore.parts;
+    for (var i = 0; i < parts.length; i++) {
+        if (track >= parts[i].startTrack && track < parts[i].endTrack) return parts[i];
+    }
+    return null;
+}
+
+/// Add a tablature staff below a part, linked to one of its staves: edits to
+/// either staff show in both, and the music plays once. MuseScore picks the
+/// frets. Needs MuseScore 4.7.
+/// Params: { staff }
+function applyAddLinkedTablature(plugin, params) {
+    var score = plugin.curScore;
+    var staff = Score.safeParseInt(params.staff);
+    var part = staff === null ? null : partOfStaff(plugin, staff);
+    if (!part) return { error: "Invalid staff: " + params.staff };
+    if (typeof score.appendLinkedStaff !== "function") {
+        return { error: "Linked tablature needs MuseScore 4.7 or later" };
+    }
+    var stringData = part.instruments[0].stringData;
+    var staffType = stringData ? Constants.tablatureStaffTypes[stringData.strings.length] : undefined;
+    if (staffType === undefined) {
+        return { error: part.partName + " has no tablature: it needs 4 to 7 strings" };
+    }
+
+    var before = score.nstaves;
+    var source = part.staves[staff - part.startTrack / Constants.voicesPerStaff];
+    var tablature = score.appendLinkedStaff(source, part);
+    if (!tablature || score.nstaves !== before + 1) {
+        return { error: "MuseScore could not add a linked staff to " + part.partName };
+    }
+    score.setStaffType(tablature, staffType);
+    return { result: { name: part.partName, staff: part.endTrack / Constants.voicesPerStaff - 1 } };
+}
+
+function addLinkedTablature(plugin, params) {
+    return Score.withUndoStep(plugin, "addLinkedTablature", function() { return applyAddLinkedTablature(plugin, params); });
+}
+
+/// Remove one staff of a part that has several. Needs MuseScore 4.7.
+/// Params: { staff }
+function applyRemoveStaff(plugin, params) {
+    var score = plugin.curScore;
+    var staff = Score.safeParseInt(params.staff);
+    var part = staff === null ? null : partOfStaff(plugin, staff);
+    if (!part) return { error: "Invalid staff: " + params.staff };
+    if (typeof score.removeStaves !== "function") {
+        return { error: "Removing a staff needs MuseScore 4.7 or later" };
+    }
+    if (part.staves.length < 2) {
+        return { error: "Staff " + staff + " is the only staff of " + part.partName };
+    }
+    var before = score.nstaves;
+    score.removeStaves([part.staves[staff - part.startTrack / Constants.voicesPerStaff]]);
+    if (score.nstaves !== before - 1) {
+        return { error: "MuseScore could not remove staff " + staff };
+    }
+    return { result: { staff: staff, name: part.partName, staffCount: score.nstaves } };
+}
+
+function removeStaff(plugin, params) {
+    return Score.withUndoStep(plugin, "removeStaff", function() { return applyRemoveStaff(plugin, params); });
+}
+
 /// Add a rehearsal mark at the current cursor position.
 /// Params: { text }
 function applyAddRehearsalMark(plugin, params) {
@@ -131,8 +282,6 @@ function applySetBarline(plugin, params) {
         return { result: { barlineType: params.type, measure: plugin.cursorMeasure } };
     }
 
-    // A plain type replaces any end repeat on this measure.
-    measure.repeatEnd = false;
     var endSegment = measure.lastSegment;
     var changed = 0;
     for (var staff = 0; staff < plugin.curScore.nstaves; staff++) {
@@ -142,8 +291,16 @@ function applySetBarline(plugin, params) {
             changed++;
         }
     }
-    if (changed === 0) {
+    if (changed === 0 && params.type !== "normal") {
         return { error: "No end bar line found for measure " + plugin.cursorMeasure };
+    }
+
+    // MuseScore may have no end barline element in a measure. Its repeat
+    // flags still need to be cleared when the caller requests normal.
+    if (params.type === "normal") measure.repeatStart = false;
+    measure.repeatEnd = false;
+    if (params.type === "normal" && (measure.repeatStart || measure.repeatEnd)) {
+        return { error: "Could not clear repeat flags in measure " + plugin.cursorMeasure };
     }
 
     return { result: { barlineType: params.type, measure: plugin.cursorMeasure } };
@@ -274,34 +431,6 @@ function applyAddChordSymbol(plugin, params) {
 
 function addChordSymbol(plugin, params) {
     return Score.withUndoStep(plugin, "addChordSymbol", function() { return applyAddChordSymbol(plugin, params); });
-}
-
-/// Add a dynamic marking at the current cursor position.
-/// Params: { type }
-function applyAddDynamic(plugin, params) {
-    var req = Score.requireCursor(plugin);
-    if (req.error) return req.error;
-    var cursor = req.cursor;
-
-    if (params.type === undefined || params.type === "") {
-        return { error: "Missing required parameter: type" };
-    }
-    if (!cursor.segment) {
-        return { error: "No valid segment at cursor position" };
-    }
-
-    var dynamic = plugin.newElement(plugin.Element.DYNAMIC);
-    dynamic.text = params.type;
-    if (Constants.dynamicVelocities[params.type] !== undefined) {
-        dynamic.velocity = Constants.dynamicVelocities[params.type];
-    }
-    cursor.add(dynamic);
-
-    return { result: { dynamic: params.type, measure: plugin.cursorMeasure } };
-}
-
-function addDynamic(plugin, params) {
-    return Score.withUndoStep(plugin, "addDynamic", function() { return applyAddDynamic(plugin, params); });
 }
 
 /// Append empty measures to the end of the score.

@@ -38,10 +38,13 @@ EXPECTED_TOOLS: frozenset[str] = frozenset(
         "get_measure_content",
         "get_selection_properties",
         # manipulation
+        "add_live_part",
+        "write_live_passage",
         "add_live_note",
         "add_live_rehearsal_mark",
         "add_live_chord_symbol",
         "add_live_dynamic",
+        "add_live_hairpin",
         "set_live_barline",
         "set_live_key_signature",
         "set_live_time_signature",

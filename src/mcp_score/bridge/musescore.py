@@ -21,9 +21,12 @@ from mcp_score.bridge.results import (
     CursorInfo,
     CursorPosition,
     DynamicAdded,
+    HairpinAdded,
     KeySignatureSet,
     MeasuresAppended,
     NoteAdded,
+    PartAdded,
+    PassageWritten,
     RehearsalMarkAdded,
     Result,
     ScoreInfo,
@@ -37,6 +40,7 @@ from mcp_score.bridge.websocket import DEFAULT_HOST, WebSocketBridge
 
 if TYPE_CHECKING:
     from mcp_score.bridge.base import CommandResult
+    from mcp_score.bridge.inputs import PassageEvent
     from mcp_score.bridge.results import Duration
 
 __all__ = ["DEFAULT_PORT", "MuseScoreBridge", "MuseScoreCommand"]
@@ -56,9 +60,12 @@ class MuseScoreCommand(StrEnum):
     GO_TO_MEASURE = "goToMeasure"
     GO_TO_STAFF = "goToStaff"
     ADD_NOTE = "addNote"
+    ADD_PART = "addPart"
+    WRITE_PASSAGE = "writePassage"
     ADD_REHEARSAL_MARK = "addRehearsalMark"
     ADD_CHORD_SYMBOL = "addChordSymbol"
     ADD_DYNAMIC = "addDynamic"
+    ADD_HAIRPIN = "addHairpin"
     SET_BARLINE = "setBarline"
     SET_KEY_SIGNATURE = "setKeySignature"
     SET_TIME_SIGNATURE = "setTimeSignature"
@@ -173,6 +180,25 @@ class MuseScoreBridge(WebSocketBridge):
             },
         )
 
+    async def add_part(self, instrument_id: str) -> PartAdded:
+        return await self._run(
+            PartAdded, MuseScoreCommand.ADD_PART, {"instrumentId": instrument_id}
+        )
+
+    async def write_passage(
+        self, measure: int, staff: int, events: list[PassageEvent], voice: int = 1
+    ) -> PassageWritten:
+        return await self._run(
+            PassageWritten,
+            MuseScoreCommand.WRITE_PASSAGE,
+            {
+                "measure": measure,
+                "staff": staff,
+                "voice": voice - 1,
+                "events": [event.model_dump(exclude_none=True) for event in events],
+            },
+        )
+
     async def add_rehearsal_mark(self, text: str) -> RehearsalMarkAdded:
         return await self._run(
             RehearsalMarkAdded, MuseScoreCommand.ADD_REHEARSAL_MARK, {"text": text}
@@ -186,6 +212,26 @@ class MuseScoreBridge(WebSocketBridge):
     async def add_dynamic(self, dynamic: str) -> DynamicAdded:
         return await self._run(
             DynamicAdded, MuseScoreCommand.ADD_DYNAMIC, {"type": dynamic}
+        )
+
+    async def add_hairpin(
+        self,
+        hairpin_type: str,
+        start_measure: int,
+        end_measure: int,
+        staff: int,
+        start_beat: int = 1,
+    ) -> HairpinAdded:
+        return await self._run(
+            HairpinAdded,
+            MuseScoreCommand.ADD_HAIRPIN,
+            {
+                "type": hairpin_type,
+                "startMeasure": start_measure,
+                "endMeasure": end_measure,
+                "staff": staff,
+                "startBeat": start_beat,
+            },
         )
 
     async def set_barline(self, barline_type: str) -> BarlineSet:

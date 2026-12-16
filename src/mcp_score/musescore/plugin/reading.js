@@ -72,6 +72,8 @@ function getCursorInfo(plugin, params) {
             voice: plugin.cursorVoice,
             beat: beat,
             tick: cursor.tick,
+            repeatStart: cursor.measure ? cursor.measure.repeatStart : null,
+            repeatEnd: cursor.measure ? cursor.measure.repeatEnd : null,
             element: elementInfo
         }
     };

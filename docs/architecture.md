@@ -150,7 +150,7 @@ src/mcp_score/
     connection.py       Connect/disconnect MuseScore & Dorico, ping, score info
     analysis.py         read_passage, get_measure_content, get_selection_properties
     generate.py         generate_score, score_generation_guide (+ score-generate prompt)
-    manipulation.py     Live notes, dynamics, rehearsal marks, chords, barlines, keys, time, tempo, measures, transpose, undo
+    manipulation.py     Live notes, dynamics, hairpins, rehearsal marks, chords, barlines, keys, time, tempo, measures, transpose, undo
     render.py           render_score (export through the MuseScore command line)
   bridge/
     base.py             ScoreBridge abstract interface and BridgeError

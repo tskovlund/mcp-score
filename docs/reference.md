@@ -200,6 +200,59 @@ Dorico's Remote Control API triggers commands but cannot type into
 popovers or move the selection, so most of these tools work with MuseScore
 only.
 
+### `add_live_part`
+
+Add an instrument part to the open MuseScore score.
+
+The instrument ID comes from MuseScore's instrument catalog, for example
+``electric-bass`` or ``drumset``. The result gives the new staff index.
+
+| Parameter       | Type  | Default    | Description              |
+| --------------- | ----- | ---------- | ------------------------ |
+| `instrument_id` | `str` | (required) | MuseScore instrument ID. |
+
+**Returns** `PartAdded`: The instrument part MuseScore appended to the open score.
+
+| Field           | Type  | Description                                      |
+| --------------- | ----- | ------------------------------------------------ |
+| `name`          | `str` |                                                  |
+| `start_staff`   | `int` | First staff of the part (0-indexed).             |
+| `end_staff`     | `int` | Last staff of the part (0-indexed, inclusive).   |
+| `instrument_id` | `str` | MuseScore instrument ID used to create the part. |
+
+### `write_live_passage`
+
+Write a sequence of notes, chords and rests on one staff in MuseScore.
+
+Each event has a duration and either ``rest: true`` or a ``notes`` list.
+Notes use MIDI pitches; a list of several notes makes a chord. Writing
+starts at the given measure and advances through the score.
+
+For a tuplet, set ``tuplet`` on its first event only and give every event
+in it its written duration: an eighth-note triplet is three 1/8 events,
+the first with ``actual`` 3, ``normal`` 2 and ``duration`` 1/4. A tuplet
+cannot cross a barline.
+
+Use a second voice for notes that sound independently on one staff, such
+as a held string under a moving line.
+
+| Parameter | Type                 | Default    | Description                             |
+| --------- | -------------------- | ---------- | --------------------------------------- |
+| `measure` | `int`                | (required) | First measure (1-indexed).              |
+| `staff`   | `int`                | (required) | Staff index (0-indexed).                |
+| `events`  | `list[PassageEvent]` | (required) | Consecutive note, chord or rest events. |
+| `voice`   | `int`                | `1`        | Voice to write in (1-4, default: 1).    |
+
+**Returns** `PassageWritten`: Tick locations and any warnings from writing a sequence of events.
+
+| Field          | Type        | Description |
+| -------------- | ----------- | ----------- |
+| `ticks`        | `list[int]` |             |
+| `end_tick`     | `int`       |             |
+| `events`       | `int`       |             |
+| `cleared_text` | `int`       |             |
+| `warnings`     | `list[str]` |             |
+
 ### `add_live_note`
 
 Add a note at the start of a measure in the live score.
@@ -267,6 +320,10 @@ Not available with Dorico.
 
 Add a dynamic marking to a measure in the live score.
 
+Replaces a dynamic already at the start of that measure on the staff.
+MuseScore plays the marking from that point on; for a gradual change,
+lead into it with add_live_hairpin.
+
 Not available with Dorico.
 
 | Parameter | Type  | Default    | Description                                              |
@@ -281,6 +338,36 @@ Not available with Dorico.
 | --------- | ----- | ----------- |
 | `dynamic` | `str` |             |
 | `measure` | `int` |             |
+
+### `add_live_hairpin`
+
+Add a crescendo or diminuendo hairpin, so the volume changes gradually.
+
+The hairpin lasts to the end of ``end_measure`` and replaces any it
+overlaps on the staff. Playback moves from the dynamic in force to the one
+at the start of the next measure, so put a dynamic there with
+add_live_dynamic; without one the volume moves by a single level.
+Available with MuseScore only.
+
+| Parameter       | Type                          | Default    | Description                                           |
+| --------------- | ----------------------------- | ---------- | ----------------------------------------------------- |
+| `start_measure` | `int`                         | (required) | Measure where it begins (1-indexed).                  |
+| `end_measure`   | `int`                         | (required) | Measure at whose end it stops (inclusive, 1-indexed). |
+| `type`          | `"crescendo" \| "diminuendo"` | (required) | "crescendo" (louder) or "diminuendo" (softer).        |
+| `staff`         | `int`                         | `0`        | Staff index (0-indexed, default: 0).                  |
+| `start_beat`    | `int`                         | `1`        | Beat of start_measure where it begins (default: 1).   |
+
+**Returns** `HairpinAdded`.
+
+| Field           | Type  | Description                                         |
+| --------------- | ----- | --------------------------------------------------- |
+| `type`          | `str` |                                                     |
+| `staff`         | `int` |                                                     |
+| `start_measure` | `int` |                                                     |
+| `end_measure`   | `int` |                                                     |
+| `start_tick`    | `int` |                                                     |
+| `end_tick`      | `int` |                                                     |
+| `replaced`      | `int` | How many overlapping hairpins it took the place of. |
 
 ### `set_live_barline`
 
@@ -519,14 +606,16 @@ Whatever fields the application sends.
 
 The cursor position and what is there.
 
-| Field     | Type              | Description                                                            |
-| --------- | ----------------- | ---------------------------------------------------------------------- |
-| `measure` | `int`             | Measure number (1-indexed).                                            |
-| `staff`   | `int`             | Staff index (0-indexed).                                               |
-| `voice`   | `int`             |                                                                        |
-| `beat`    | `int \| None`     | Beat within the measure (1-indexed), when the time signature is known. |
-| `tick`    | `int`             | Position in the application's internal ticks.                          |
-| `element` | `Element \| None` | The element at the cursor, or None on an empty position.               |
+| Field          | Type              | Description                                                            |
+| -------------- | ----------------- | ---------------------------------------------------------------------- |
+| `measure`      | `int`             | Measure number (1-indexed).                                            |
+| `staff`        | `int`             | Staff index (0-indexed).                                               |
+| `voice`        | `int`             |                                                                        |
+| `beat`         | `int \| None`     | Beat within the measure (1-indexed), when the time signature is known. |
+| `tick`         | `int`             | Position in the application's internal ticks.                          |
+| `repeat_start` | `bool \| None`    | Whether this measure starts a repeat, when available.                  |
+| `repeat_end`   | `bool \| None`    | Whether this measure ends a repeat, when available.                    |
+| `element`      | `Element \| None` | The element at the cursor, or None on an empty position.               |
 
 ### `Duration`
 

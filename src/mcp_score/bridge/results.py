@@ -17,12 +17,15 @@ __all__ = [
     "CursorPosition",
     "Duration",
     "DynamicAdded",
+    "HairpinAdded",
     "Element",
     "KeySignatureSet",
     "MeasuresAppended",
     "Note",
     "NoteAdded",
     "Part",
+    "PartAdded",
+    "PassageWritten",
     "RehearsalMarkAdded",
     "Result",
     "ScoreInfo",
@@ -68,6 +71,23 @@ class Part(Result):
     """First staff of the part (0-indexed)."""
     end_staff: int
     """Last staff of the part (0-indexed, inclusive)."""
+
+
+class PartAdded(Part):
+    """The instrument part MuseScore appended to the open score."""
+
+    instrument_id: str
+    """MuseScore instrument ID used to create the part."""
+
+
+class PassageWritten(Result):
+    """Tick locations and any warnings from writing a sequence of events."""
+
+    ticks: list[int]
+    end_tick: int
+    events: int
+    cleared_text: int
+    warnings: list[str]
 
 
 class ScoreInfo(Result):
@@ -129,6 +149,10 @@ class CursorInfo(CursorPosition):
     """Beat within the measure (1-indexed), when the time signature is known."""
     tick: int
     """Position in the application's internal ticks."""
+    repeat_start: bool | None = None
+    """Whether this measure starts a repeat, when available."""
+    repeat_end: bool | None = None
+    """Whether this measure ends a repeat, when available."""
     element: Element | None
     """The element at the cursor, or None on an empty position."""
 
@@ -180,6 +204,17 @@ class ChordSymbolAdded(Result):
 class DynamicAdded(Result):
     dynamic: str
     measure: int
+
+
+class HairpinAdded(Result):
+    type: str
+    staff: int
+    start_measure: int
+    end_measure: int
+    start_tick: int
+    end_tick: int
+    replaced: int
+    """How many overlapping hairpins it took the place of."""
 
 
 class BarlineSet(Result):

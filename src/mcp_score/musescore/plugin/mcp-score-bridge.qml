@@ -23,6 +23,8 @@ import "reading.js" as Reading
 import "editing.js" as Editing
 import "selection.js" as Selection
 import "sequence.js" as Sequence
+import "passage.js" as Passage
+import "dynamics.js" as Dynamics
 
 MuseScore {
     id: root
@@ -59,19 +61,31 @@ MuseScore {
         "goToMeasure":          Reading.goToMeasure,
         "goToStaff":            Reading.goToStaff,
         "addNote":              Editing.addNote,
+        "addPart":              Editing.addPart,
+        "addLinkedTablature":   Editing.addLinkedTablature,
+        "removeStaff":          Editing.removeStaff,
         "addRehearsalMark":     Editing.addRehearsalMark,
         "setBarline":           Editing.setBarline,
         "setKeySignature":      Editing.setKeySignature,
         "setTimeSignature":     Editing.setTimeSignature,
         "setTempo":             Editing.setTempo,
         "addChordSymbol":       Editing.addChordSymbol,
-        "addDynamic":           Editing.addDynamic,
+        "addDynamic":           Dynamics.addDynamic,
+        "addHairpin":           Dynamics.addHairpin,
         "appendMeasures":       Editing.appendMeasures,
         "selectCurrentMeasure": Selection.selectCurrentMeasure,
         "selectCustomRange":    Selection.selectCustomRange,
         "transpose":            Selection.transpose,
         "undo":                 Selection.undo,
-        "processSequence":      Sequence.processSequence
+        "processSequence":      Sequence.processSequence,
+        "writePassage":         Passage.writePassage,
+        "addArticulationSpan":  Passage.addArticulationSpan,
+        "addArticulations":     Passage.addArticulations,
+        "addChordSymbols":      Passage.addChordSymbols,
+        "readMeasures":         Passage.readMeasures,
+        "setKeySignatureAll":   Passage.setKeySignatureAll,
+        "setTempoFixed":        Passage.setTempoFixed,
+        "deleteMeasures":       Passage.deleteMeasures
     })
 
     // ── Command dispatch ────────────────────────────────────────────
