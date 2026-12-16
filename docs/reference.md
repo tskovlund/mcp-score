@@ -594,6 +594,55 @@ environment.
 | `format`       | `str`         |                                                                          |
 | `warning`      | `str \| None` | Set when MuseScore wrote the output but did not exit cleanly afterwards. |
 
+## Sounds tools
+
+Sound tools: choose what the instruments of a saved score play with.
+
+### `get_score_sounds`
+
+List the playback sound, volume and reverb of every part in a saved score.
+
+Reads the .mscz file, so unsaved changes in MuseScore do not show. No
+connection is needed.
+
+| Parameter    | Type  | Default    | Description             |
+| ------------ | ----- | ---------- | ----------------------- |
+| `score_path` | `str` | (required) | Path to the .mscz file. |
+
+**Returns** `ScoreSounds`.
+
+| Field              | Type              | Description                                                         |
+| ------------------ | ----------------- | ------------------------------------------------------------------- |
+| `score_path`       | `str`             |                                                                     |
+| `parts`            | `list[PartSound]` |                                                                     |
+| `available_sounds` | `list[str]`       | Names set_score_sounds accepts. Muse Sounds must also be installed. |
+
+### `set_score_sounds`
+
+Change playback sounds, volume or reverb, writing a new copy of a saved score.
+
+MuseScore's Mixer is out of reach of the live connection, so this works
+on a saved .mscz file: have the user save first, then open the copy. The
+original is never changed. A sound plays only if its library is installed
+in MuseScore; Muse Sounds come from the Muse Hub application.
+
+Muse Sounds are often quieter or louder than MS Basic, so the balance
+between parts may need adjusting with ``volume_db`` afterwards.
+
+| Parameter     | Type                 | Default    | Description                                                                                                                                                                                                                                                                                                                                                   |
+| ------------- | -------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `score_path`  | `str`                | (required) | Path to the .mscz file.                                                                                                                                                                                                                                                                                                                                       |
+| `changes`     | `list[SoundSetting]` | (required) | One entry per part to change. ``part_id`` comes from get_score_sounds. ``sound`` is one of its available sounds: "auto" lets MuseScore pick the installed Muse Sound that fits the instrument, "MS Basic" is the built-in soundfont. ``volume_db`` is the Mixer volume (0 = unchanged level, -60 to 12) and ``reverb`` the level sent to the reverb (0 to 1). |
+| `output_path` | `str \| None`        | `None`     | Where to write the copy (.mscz, must not exist yet). Defaults to the score's name with " (sounds)" added.                                                                                                                                                                                                                                                     |
+
+**Returns** `ScoreSounds`.
+
+| Field              | Type              | Description                                                         |
+| ------------------ | ----------------- | ------------------------------------------------------------------- |
+| `score_path`       | `str`             |                                                                     |
+| `parts`            | `list[PartSound]` |                                                                     |
+| `available_sounds` | `list[str]`       | Names set_score_sounds accepts. Muse Sounds must also be installed. |
+
 ## Result types
 
 ### `ApplicationReply`
@@ -661,6 +710,16 @@ What sits at the cursor: a chord, a rest, a single note or something else.
 | `name`        | `str` |                                                |
 | `start_staff` | `int` | First staff of the part (0-indexed).           |
 | `end_staff`   | `int` | Last staff of the part (0-indexed, inclusive). |
+
+### `PartSound`
+
+| Field       | Type            | Description                                                   |
+| ----------- | --------------- | ------------------------------------------------------------- |
+| `part_id`   | `str`           |                                                               |
+| `part`      | `str`           |                                                               |
+| `sound`     | `str \| None`   | Null when MuseScore will choose a sound on opening the score. |
+| `volume_db` | `float`         |                                                               |
+| `reverb`    | `float \| None` | Level sent to the reverb, 0-1; null for MuseScore's default.  |
 
 ### `TimeSignature`
 

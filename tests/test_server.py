@@ -57,6 +57,9 @@ EXPECTED_TOOLS: frozenset[str] = frozenset(
         "score_generation_guide",
         # render
         "render_score",
+        # sounds
+        "get_score_sounds",
+        "set_score_sounds",
     }
 )
 """Every tool the server must offer, across all tool modules."""
