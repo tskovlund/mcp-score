@@ -87,6 +87,9 @@ async def render_score(
     (.musicxml, .xml, .mxl) but can be any file MuseScore opens, such as
     .mscz or .mid.
 
+    MP3 and WAV can lack a score's plugin effects (see set_score_sounds):
+    MuseScore may finish the export before the plugins have loaded.
+
     MuseScore is located from the MCP_SCORE_MUSESCORE_PATH environment
     variable, then PATH (mscore, musescore, mscore4portable, MuseScore4),
     then the platform default install location (macOS app bundle, Windows

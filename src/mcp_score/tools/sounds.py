@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel, Field
 
 from mcp_score.bridge.results import Result
-from mcp_score.musescore import sounds
+from mcp_score.musescore import effects, sounds
 from mcp_score.musescore.executable import MuseScoreNotFoundError
 from mcp_score.musescore.headless import RenderError
 from mcp_score.tools import ToolError, score_tool
@@ -22,6 +22,14 @@ SCORE_SUFFIX = ".mscz"
 DEFAULT_OUTPUT_SUFFIX = " (sounds)"
 
 
+class EffectSetting(BaseModel):
+    """One effect; settings that are left out keep the plugin's default."""
+
+    name: str
+    preset: str | None = None
+    settings: dict[str, float] = Field(default_factory=dict)
+
+
 class SoundSetting(BaseModel):
     """New settings for one part; leave out what should stay as it is."""
 
@@ -29,6 +37,7 @@ class SoundSetting(BaseModel):
     sound: str | None = None
     volume_db: float | None = Field(default=None, ge=-60, le=12)
     reverb: float | None = Field(default=None, ge=0, le=1)
+    effects: list[EffectSetting] | None = None
 
 
 class PartSound(Result):
@@ -39,6 +48,8 @@ class PartSound(Result):
     volume_db: float
     reverb: float | None
     """Level sent to the reverb, 0-1; null for MuseScore's default."""
+    effects: list[str]
+    """Active effects in the order the sound passes through them."""
 
 
 class ScoreSounds(Result):
@@ -46,6 +57,8 @@ class ScoreSounds(Result):
     parts: list[PartSound]
     available_sounds: list[str]
     """Names set_score_sounds accepts. Muse Sounds must also be installed."""
+    available_effects: dict[str, str]
+    """Effects set_score_sounds accepts, with the settings and presets of each."""
 
 
 def _score_file(score_path: str) -> Path:
@@ -57,17 +70,30 @@ def _score_file(score_path: str) -> Path:
     return score_file
 
 
+def _sound_change(change: SoundSetting) -> sounds.SoundChange:
+    return sounds.SoundChange(
+        part_id=change.part_id,
+        sound=change.sound,
+        volume_db=change.volume_db,
+        reverb=change.reverb,
+        effects=None
+        if change.effects is None
+        else [effects.Effect(**effect.model_dump()) for effect in change.effects],
+    )
+
+
 def _score_sounds(score_file: Path, parts: list[sounds.PartSound]) -> ScoreSounds:
     return ScoreSounds(
         score_path=str(score_file),
         parts=[PartSound(**part._asdict()) for part in parts],
         available_sounds=sounds.known_sounds(),
+        available_effects=effects.effect_options(),
     )
 
 
 @score_tool
 async def get_score_sounds(score_path: str) -> ScoreSounds:
-    """List the playback sound, volume and reverb of every part in a saved score.
+    """List the sound, volume, reverb and effects of every part in a saved score.
 
     Reads the .mscz file, so unsaved changes in MuseScore do not show. No
     connection is needed.
@@ -86,7 +112,7 @@ async def get_score_sounds(score_path: str) -> ScoreSounds:
 async def set_score_sounds(
     score_path: str, changes: list[SoundSetting], output_path: str | None = None
 ) -> ScoreSounds:
-    """Change playback sounds, volume or reverb, writing a new copy of a saved score.
+    """Change playback sounds, levels or effects, writing a new copy of a saved score.
 
     MuseScore's Mixer is out of reach of the live connection, so this works
     on a saved .mscz file: have the user save first, then open the copy. The
@@ -96,6 +122,21 @@ async def set_score_sounds(
     Muse Sounds are often quieter or louder than MS Basic, so the balance
     between parts may need adjusting with ``volume_db`` afterwards.
 
+    Effects run in the order given, like pedals: for a driven guitar, put
+    "Amp Squeezer" on a clean guitar sound, an EQ before or after it, and
+    delay or reverb last. Its ``drive`` and ``heat`` set the distortion and a
+    lower ``mix`` blends the clean sound back in. It makes quiet parts much
+    louder, so lower ``volume_db`` with it. "Amp Squeezer" is mono and is
+    always followed by a PitchFix unit that puts its sound on both sides;
+    PitchFix can blur chords slightly.
+
+    An effect needs its plugin installed and MuseScore restarted since: Amp
+    Squeezer is by Clack.DIGITAL, the others are the MuseFX plugins, all from
+    Muse Hub. MuseScore leaves a missing plugin out without a warning. Check
+    effects by playing the score in MuseScore: an audio file from
+    render_score can miss them, because MuseScore may finish the export
+    before the plugins have loaded.
+
     Args:
         score_path: Path to the .mscz file.
         changes: One entry per part to change. ``part_id`` comes from
@@ -103,7 +144,9 @@ async def set_score_sounds(
             "auto" lets MuseScore pick the installed Muse Sound that fits the
             instrument, "MS Basic" is the built-in soundfont. ``volume_db``
             is the Mixer volume (0 = unchanged level, -60 to 12) and
-            ``reverb`` the level sent to the reverb (0 to 1).
+            ``reverb`` the level sent to the reverb (0 to 1). ``effects``
+            replaces all effects of the part ([] removes them); names,
+            settings and presets are in get_score_sounds' available effects.
         output_path: Where to write the copy (.mscz, must not exist yet).
             Defaults to the score's name with " (sounds)" added.
     """
@@ -125,9 +168,14 @@ async def set_score_sounds(
         parts = await sounds.write_sounds(
             score_file,
             output_file,
-            [sounds.SoundChange(**change.model_dump()) for change in changes],
+            [_sound_change(change) for change in changes],
         )
-    except (sounds.SoundFileError, MuseScoreNotFoundError, RenderError) as exception:
+    except (
+        sounds.SoundFileError,
+        effects.EffectError,
+        MuseScoreNotFoundError,
+        RenderError,
+    ) as exception:
         raise ToolError(str(exception)) from None
     return _score_sounds(output_file, parts)
 

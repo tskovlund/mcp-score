@@ -1,9 +1,9 @@
-"""Playback sounds, volume and reverb in a saved MuseScore file.
+"""Playback sounds, levels and effects in a saved MuseScore file.
 
 MuseScore's plugin API cannot reach the Mixer, but the Mixer's state is
 saved in the score: a ``.mscz`` file is a zip archive whose
 ``audiosettings.json`` has one track per instrument, each naming the sound
-it plays (``in.resourceMeta``) and its output levels (``out``). This module
+it plays (``in.resourceMeta``) and its output levels and effects (``out``). This module
 reads that state and writes a copy of the score with parts of it changed.
 """
 
@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
 from xml.etree import ElementTree
 
+from mcp_score.musescore.effects import Effect, describe_chain, effect_chain
 from mcp_score.musescore.headless import render
 
 if TYPE_CHECKING:
@@ -81,6 +82,8 @@ class PartSound(NamedTuple):
     volume_db: float
     reverb: float | None
     """Level sent to the reverb, 0-1; ``None`` for MuseScore's default."""
+    effects: list[str]
+    """Active effects in the order the sound passes through them."""
 
 
 class SoundChange(NamedTuple):
@@ -90,6 +93,8 @@ class SoundChange(NamedTuple):
     sound: str | None = None
     volume_db: float | None = None
     reverb: float | None = None
+    effects: Sequence[Effect] | None = None
+    """Replaces all the part's effects; empty removes them."""
 
 
 class _Part(NamedTuple):
@@ -123,6 +128,7 @@ async def write_sounds(
     Raises:
         SoundFileError: If the score cannot be read, a part or sound is
             unknown, or no Muse Sound fits a part that asks for one.
+        EffectError: If an effect, preset or setting is unknown.
         MuseScoreNotFoundError, RenderError: If MuseScore cannot be asked
             for an automatic sound.
     """
@@ -233,7 +239,7 @@ def _aux_sends() -> list[dict[str, Any]]:
 
 def _describe(part: _Part, track: dict[str, Any] | None) -> PartSound:
     if track is None:
-        return PartSound(part.part_id, part.name, None, 0.0, None)
+        return PartSound(part.part_id, part.name, None, 0.0, None, [])
     resource: dict[str, Any] = track.get("in", {}).get("resourceMeta", {})
     sound = resource.get("attributes", {}).get("museName") or resource.get("id")
     output: dict[str, Any] = track.get("out", {})
@@ -244,7 +250,8 @@ def _describe(part: _Part, track: dict[str, Any] | None) -> PartSound:
         # MuseScore stores single-precision floats (0.3 reads 0.30000001192).
         reverb = round(send["signalAmount"], 3) if send["active"] else 0.0
     volume_db = round(output.get("volumeDb", 0.0), 2)
-    return PartSound(part.part_id, part.name, sound or None, volume_db, reverb)
+    effects = describe_chain(output.get("fxChain", {}))
+    return PartSound(part.part_id, part.name, sound or None, volume_db, reverb, effects)
 
 
 def _apply(
@@ -268,6 +275,8 @@ def _apply(
             "active": True,
             "signalAmount": change.reverb,
         }
+    if change.effects is not None:
+        output["fxChain"] = effect_chain(change.effects)
 
 
 # ── Sounds ────────────────────────────────────────────────────────────

@@ -38,6 +38,7 @@ src/mcp_score/
     executable.py     Where MuseScore's executable is (env var, PATH, platform defaults)
     headless.py       Headless rendering through the MuseScore command line
     sounds.py         The Mixer state saved in a .mscz file
+    effects.py        Effect plugins in that state and the settings format of each
     plugin/           MuseScore plugin: mcp-score-bridge.qml (server, dispatch) and its JS modules
 
 .claude/skills/
@@ -106,7 +107,7 @@ MCP tools fall into these categories:
 3. **Manipulation** — modify the live score (notes, rehearsal marks, dynamics, chords, barlines, keys, time signatures, tempo, measures, transpose, undo)
 4. **Generation** — run a music21 script (`generate_score`) and serve the skill text (`score_generation_guide`) so clients other than Claude Code get the same workflow
 5. **Rendering** — export a score file through the MuseScore command line (`render_score`); needs MuseScore installed, not running
-6. **Sounds** — change each part's sound, volume and reverb in a saved `.mscz` (`get_score_sounds`, `set_score_sounds`); the plugin API cannot reach the Mixer
+6. **Sounds** — change each part's sound, volume, reverb and effects in a saved `.mscz` (`get_score_sounds`, `set_score_sounds`); the plugin API cannot reach the Mixer
 
 In Claude Code, generation is handled by the `score-generate` skill — Claude writes music21 scripts directly, giving full API access without an MCP bottleneck.
 
