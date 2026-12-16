@@ -25,6 +25,7 @@ from mcp_score.bridge.results import (
     KeySignatureSet,
     LinkedTablatureAdded,
     MeasuresAppended,
+    MeasuresDeleted,
     MeasuresRead,
     NoteAdded,
     PartAdded,
@@ -75,6 +76,7 @@ class MuseScoreCommand(StrEnum):
     SET_TIME_SIGNATURE = "setTimeSignature"
     SET_TEMPO = "setTempo"
     APPEND_MEASURES = "appendMeasures"
+    DELETE_MEASURES = "deleteMeasures"
     SELECT_CURRENT_MEASURE = "selectCurrentMeasure"
     SELECT_CUSTOM_RANGE = "selectCustomRange"
     TRANSPOSE = "transpose"
@@ -282,6 +284,13 @@ class MuseScoreBridge(WebSocketBridge):
     async def append_measures(self, count: int) -> MeasuresAppended:
         return await self._run(
             MeasuresAppended, MuseScoreCommand.APPEND_MEASURES, {"count": count}
+        )
+
+    async def delete_measures(self, first: int, last: int) -> MeasuresDeleted:
+        return await self._run(
+            MeasuresDeleted,
+            MuseScoreCommand.DELETE_MEASURES,
+            {"from": first, "to": last},
         )
 
     async def transpose(self, semitones: int) -> Transposed:

@@ -570,6 +570,20 @@ class TestMuseScoreBridgeFraming:
         ]
 
     @pytest.mark.anyio()
+    async def test_delete_measures_reports_verified_count(self) -> None:
+        bridge, connection = await _connected_bridge(
+            {"result": {"deleted": [3, 4], "measureCount": 8}}
+        )
+
+        result = await bridge.delete_measures(3, 4)
+
+        assert result.deleted == (3, 4)
+        assert result.measure_count == 8
+        assert sent_payloads(connection) == [
+            {"command": "deleteMeasures", "params": {"from": 3, "to": 4}}
+        ]
+
+    @pytest.mark.anyio()
     async def test_process_sequence_sends_steps_and_returns_raw_reply(self) -> None:
         # Arrange
         steps = [{"action": "goToMeasure", "params": {"measure": 1}}]

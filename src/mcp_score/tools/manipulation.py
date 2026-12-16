@@ -23,6 +23,7 @@ from mcp_score.bridge.results import (
     KeySignatureSet,
     LinkedTablatureAdded,
     MeasuresAppended,
+    MeasuresDeleted,
     NoteAdded,
     PartAdded,
     PassageWritten,
@@ -347,6 +348,25 @@ async def append_live_measures(
 
 
 @score_tool
+async def delete_live_measures(
+    context: ScoreContext, start_measure: int, end_measure: int
+) -> MeasuresDeleted:
+    """Delete whole measures across all staves of the open MuseScore score.
+
+    The bridge checks the resulting measure count before reporting success.
+    MuseScore's notation canvas must have focus for its delete action; click
+    the score page and retry if the bridge reports no change. The action is
+    undoable.
+
+    Args:
+        start_measure: First measure to delete (1-indexed).
+        end_measure: Last measure to delete (inclusive, 1-indexed).
+    """
+    require_measure_range(start_measure, end_measure)
+    return await require_bridge(context).delete_measures(start_measure, end_measure)
+
+
+@score_tool
 async def transpose_passage(
     context: ScoreContext,
     start_measure: int,
@@ -398,6 +418,7 @@ def register(server: MCPServer) -> None:
         set_live_time_signature,
         set_live_tempo,
         append_live_measures,
+        delete_live_measures,
         transpose_passage,
         undo_last_action,
     ):

@@ -156,6 +156,31 @@ class TestMuseScoreBridgeReadsFixture:
 
 class TestMuseScoreBridgeModifiesScore:
     @pytest.mark.anyio()
+    async def test_delete_empty_measure_reports_change_or_focus_error(self) -> None:
+        async with _connected_bridge() as bridge:
+            original = await _measure_count(bridge)
+            first_measure = await bridge.read_measures(1, 1, _FIRST_STAFF)
+            await bridge.append_measures(2)
+            try:
+                try:
+                    deleted = await bridge.delete_measures(original + 1, original + 1)
+                except BridgeError as error:
+                    assert "Click the score page" in str(error)
+                    assert await _measure_count(bridge) == original + 2
+                else:
+                    assert deleted.deleted == (original + 1, original + 1)
+                    assert deleted.measure_count == original + 1
+                    assert await _measure_count(bridge) == original + 1
+                    await bridge.undo()  # deletion
+            finally:
+                await bridge.undo()  # appended measures
+            restored = await bridge.read_measures(1, 1, _FIRST_STAFF)
+            final = await _measure_count(bridge)
+
+        assert final == original
+        assert restored == first_measure
+
+    @pytest.mark.anyio()
     async def test_append_measures_then_undo_restores_count(self) -> None:
         # Arrange
         async with _connected_bridge() as bridge:

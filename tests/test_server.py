@@ -52,6 +52,7 @@ EXPECTED_TOOLS: frozenset[str] = frozenset(
         "set_live_time_signature",
         "set_live_tempo",
         "append_live_measures",
+        "delete_live_measures",
         "transpose_passage",
         "undo_last_action",
         # generate

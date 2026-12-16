@@ -612,12 +612,20 @@ function deleteMeasures(plugin, params) {
     var range = (from && to && to >= from) ? measureTickRange(plugin, from, to) : null;
     if (!range) return { error: "Invalid measure range" };
     var before = Score.countMeasures(plugin);
-    plugin.curScore.selection.selectRange(range.start, range.end, 0, plugin.curScore.nstaves);
+    plugin.curScore.selection.clear();
+    var selected = plugin.curScore.selection.selectRange(
+        range.start, range.end, 0, plugin.curScore.nstaves);
+    if (!selected || !plugin.curScore.selection.isRange) {
+        return { error: "MuseScore could not select measures " + from + "-" + to
+            + " (ticks " + range.start + "-" + range.end
+            + "). Click the score page to focus MuseScore's notation canvas, then retry." };
+    }
     plugin.cmd("time-delete");
     var after = Score.countMeasures(plugin);
     if (after !== before - (to - from + 1)) {
         return { error: "Delete measures did not change the measure count as expected (before: "
-            + before + ", after: " + after + ")" };
+            + before + ", after: " + after + ", ticks: " + range.start + "-" + range.end
+            + "). Click the score page to focus MuseScore's notation canvas, then retry." };
     }
     return { result: { deleted: [from, to], measureCount: after } };
 }

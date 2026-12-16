@@ -501,6 +501,27 @@ Not available with Dorico.
 | `count`          | `int` |             |
 | `total_measures` | `int` |             |
 
+### `delete_live_measures`
+
+Delete whole measures across all staves of the open MuseScore score.
+
+The bridge checks the resulting measure count before reporting success.
+MuseScore's notation canvas must have focus for its delete action; click
+the score page and retry if the bridge reports no change. The action is
+undoable.
+
+| Parameter       | Type  | Default    | Description                                    |
+| --------------- | ----- | ---------- | ---------------------------------------------- |
+| `start_measure` | `int` | (required) | First measure to delete (1-indexed).           |
+| `end_measure`   | `int` | (required) | Last measure to delete (inclusive, 1-indexed). |
+
+**Returns** `MeasuresDeleted`: A deleted measure range and the verified remaining measure count.
+
+| Field           | Type         | Description |
+| --------------- | ------------ | ----------- |
+| `deleted`       | `list[None]` |             |
+| `measure_count` | `int`        |             |
+
 ### `transpose_passage`
 
 Transpose the notes of a passage by a number of semitones in the live score.

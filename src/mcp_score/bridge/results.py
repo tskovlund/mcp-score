@@ -21,6 +21,7 @@ __all__ = [
     "DynamicAdded",
     "MeasuresRead",
     "LinkedTablatureAdded",
+    "MeasuresDeleted",
     "HairpinAdded",
     "Element",
     "KeySignatureSet",
@@ -114,6 +115,13 @@ class MeasuresRead(Result):
     measures: list[ReadMeasure]
     key_signature_by_staff: list[int]
     hairpins: list[dict[str, Any]]
+
+
+class MeasuresDeleted(Result):
+    """A deleted measure range and the verified remaining measure count."""
+
+    deleted: tuple[int, int]
+    measure_count: int
 
 
 class ScoreInfo(Result):

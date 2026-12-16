@@ -26,6 +26,7 @@ if TYPE_CHECKING:
         KeySignatureSet,
         LinkedTablatureAdded,
         MeasuresAppended,
+        MeasuresDeleted,
         MeasuresRead,
         NoteAdded,
         PartAdded,
@@ -187,6 +188,10 @@ class ScoreBridge(ABC):
     @abstractmethod
     async def append_measures(self, count: int) -> MeasuresAppended:
         """Append empty measures to the end of the score."""
+
+    async def delete_measures(self, first: int, last: int) -> MeasuresDeleted:
+        """Delete an inclusive range of whole measures, when supported."""
+        raise BridgeError(f"{self.application_name} cannot delete measures")
 
     async def add_part(self, instrument_id: str) -> PartAdded:
         """Append a MuseScore instrument part to the open score."""
